@@ -60,7 +60,8 @@ public class MainMenuScreen implements Screen {
         lightning = new Lightning(game.audio, 2.5f, MIN_WAIT, MAX_WAIT);
 
         // menu sound: steady rain, a little wind, a soft drone, creepy music box. No creepy noises or heartbeat here.
-        game.audio.setMood(0.5f, 0.3f, 0.4f);
+        // menu sound: just the storm recording. No other background noises or heartbeat here.
+        game.audio.setMood(0.6f, 0f, 0f);
         game.audio.setMusic(0.6f, 0f);
         game.audio.setHorrorEvents(false);
         game.audio.setHeartbeat(0f);

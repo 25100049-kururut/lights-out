@@ -190,7 +190,7 @@ public class GameScreen implements Screen {
     private float dreadBeat = 0f;      // beat of the dark red pulse
 
     // timers for the sounds that repeat on their own
-    private float howlTimer = 1.5f;     // wind howling while windows are open
+
     private float dripTimer = 1f;       // dripping puddles
     private float crackleTimer = 0.5f;  // wet outlet crackling
 
@@ -1022,14 +1022,13 @@ public class GameScreen implements Screen {
      * The storm sound follows the story: rain and wind get loud while the windows are blown open,
      * the horror drone and the scary music grow as the chances run out, and a heartbeat starts when you are nearly caught.
      */
+    /**
+     * The storm recording gets a little louder while the windows are blown open, and a heartbeat
+     * starts when you are nearly caught. There is no other background sound.
+     */
     private void updateAudioMood() {
         boolean windowsOpen = windowsActive && closedCount() < windows.size;
-        float rain = windowsOpen ? 0.95f : 0.55f;
-        float wind = windowsOpen ? 0.85f : 0.3f;
-        float danger = 1f - (float) chances / MAX_CHANCES;   // 0 = safe, 1 = about to be caught
-        float drone = 0.3f + 0.5f * danger + (currentTask >= 3 ? 0.1f : 0f);
-        game.audio.setMood(rain, wind, drone);
-        game.audio.setMusic(0f, 0.35f + 0.45f * danger);   // scary music: louder and louder as you get closer to losing
+        game.audio.setMood(windowsOpen ? 0.95f : 0.6f, 0f, 0f);
         float chanceBeat = chances <= LOW_CHANCES ? 1f - (float) chances / (LOW_CHANCES + 1) : 0f;
         float timeBeat = timerDanger > DREAD_START ? 0.2f + 0.8f * dreadLevel() : 0f;   // the less time, the faster it beats
         game.audio.setHeartbeat(Math.max(chanceBeat, timeBeat));
@@ -1037,18 +1036,6 @@ public class GameScreen implements Screen {
 
     /** Sounds that repeat by themselves during a task: howling wind, dripping puddles, crackling outlets. */
     private void updateTaskSounds(float delta) {
-        // task 2: the wind howls through the open windows until you close every one
-        boolean windowsOpen = windowsActive && closedCount() < windows.size;
-        if (windowsOpen) {
-            howlTimer -= delta;
-            if (howlTimer <= 0f) {
-                howlTimer = MathUtils.random(5f, 9f);
-                game.audio.play("sfx_howl", MathUtils.random(0.55f, 0.85f), MathUtils.random(0.9f, 1.1f),
-                    MathUtils.random(-0.6f, 0.6f));
-            }
-        } else {
-            howlTimer = 1.5f;   // when the windows blow open, the first howl comes quickly
-        }
 
         // task 3: the puddles drip. Loud in a room with a leak, faint from the other rooms.
         if (currentTask == 2 && leaksLeft() > 0) {

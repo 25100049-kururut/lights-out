@@ -9,15 +9,15 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * All the sound of the game in one place: the looping storm ambience (rain, wind, a low horror drone),
- * thunder, random creepy noises, the heartbeat, and short sound effects.
+ * All the sound of the game in one place: the looping storm recording (storm_loop.ogg: rain, wind and
+ * thunder in one real recording), the lightning crack and thunder clap that come with each flash,
+ * the heartbeat, and short sound effects.
  *
  * One SoundManager lives in Main, so the ambience keeps playing when the screen changes.
  * A missing sound file is simply skipped (the game never crashes because of audio).
  */
 public class SoundManager {
     private static final String[] THUNDER = {"thunder_1.wav", "thunder_2.wav", "thunder_3.wav"};
-    private static final String[] CREEPY = {"sfx_creak", "sfx_thump", "sfx_sting"};
     private static final String[] LIGHTNING = {"sfx_lightning_1", "sfx_lightning_2", "sfx_lightning_3"};
     private static final String[] WHISPERS = {
         "sfx_whisper_1", "sfx_whisper_2", "sfx_whisper_3", "sfx_whisper_4", "sfx_whisper_5"
@@ -40,15 +40,15 @@ public class SoundManager {
         "sfx_key_turn", "sfx_jam", "sfx_rattle", "sfx_lock"
     };
 
-    // loops: 0 = rain, 1 = wind, 2 = horror drone, 3 = calm creepy music box, 4 = tense horror music
+    // loops: 0 = the storm recording, 1 = calm creepy music box, 2 = tense horror music
     private static final String[] LOOP_FILES = {
-        "rain_loop.wav", "wind_loop.wav", "drone_loop.wav", "music_menu_loop.wav", "music_tense_loop.wav"
+        "storm_loop.ogg", "music_menu_loop.wav", "music_tense_loop.wav"
     };
-    private static final float[] LOOP_MAX = {0.9f, 0.8f, 0.7f, 0.85f, 0.85f};  // loudest each loop can get
+    private static final float[] LOOP_MAX = {0.9f, 0.85f, 0.85f};  // loudest each loop can get
     private static final float FADE_SPEED = 0.5f;                 // how fast volumes glide to their target (per second)
 
-    private static final float CREEPY_MIN = 14f;                  // seconds between random creepy noises
-    private static final float CREEPY_MAX = 32f;
+    // The background should be ONLY the storm recording. Set this to true to bring the background music back.
+    private static final boolean MUSIC_ENABLED = false;
 
     private final Music[] loops = new Music[LOOP_FILES.length];
     private final float[] volume = new float[LOOP_FILES.length];  // volume right now
@@ -60,13 +60,10 @@ public class SoundManager {
     private boolean muted = false;
     private boolean ambienceOn = false;
 
-    private boolean horrorEvents = false;
-    private float creepyTimer = MathUtils.random(CREEPY_MIN, CREEPY_MAX);
     private int lastThunder = -1;
 
     private float whisperTimer = -1f;    // counts down to the whisper after a mistake (-1 = none waiting)
     private float whisperVol = 0.7f;
-    private float clock = 0f;            // seconds since the game started (for slow changes in the rain)
 
     private float heartIntensity = 0f;   // 0 = no heartbeat, 1 = fast and loud
     private float heartTimer = 0f;
@@ -102,29 +99,33 @@ public class SoundManager {
         return found;
     }
 
-    /** Starts the rain, wind and drone loops (silent at first, they fade in). Safe to call many times. */
+    /** Starts the storm recording (silent at first, it fades in). Safe to call many times. */
     public void startAmbience() {
         if (ambienceOn) return;
         ambienceOn = true;
-        for (Music m : loops) if (m != null) m.play();
+        if (loops[0] != null) loops[0].play();
+        if (MUSIC_ENABLED) {
+            for (int i = 1; i < loops.length; i++) if (loops[i] != null) loops[i].play();
+        }
     }
 
-    /** How loud each ambience layer should be (0 to 1). The volumes glide there smoothly. */
-    public void setMood(float rain, float wind, float drone) {
-        target[0] = MathUtils.clamp(rain, 0f, 1f);
-        target[1] = MathUtils.clamp(wind, 0f, 1f);
-        target[2] = MathUtils.clamp(drone, 0f, 1f);
+    /**
+     * How loud the storm recording should be (0 to 1). The volume glides there smoothly.
+     * The wind and drone values are ignored now: there is no separate wind or drone sound any more.
+     */
+    public void setMood(float storm, float unusedWind, float unusedDrone) {
+        target[0] = MathUtils.clamp(storm, 0f, 1f);
     }
 
-    /** How loud the two music tracks should be (0 to 1): the calm creepy music box and the tense horror music. */
+    /** How loud the two music tracks should be (0 to 1). Does nothing while MUSIC_ENABLED is false. */
     public void setMusic(float calm, float tense) {
-        target[3] = MathUtils.clamp(calm, 0f, 1f);
-        target[4] = MathUtils.clamp(tense, 0f, 1f);
+        if (!MUSIC_ENABLED) return;
+        target[1] = MathUtils.clamp(calm, 0f, 1f);
+        target[2] = MathUtils.clamp(tense, 0f, 1f);
     }
 
-    /** Turns the random creepy noises (creaks, thumps, a strange shimmer) on or off. */
+    /** Kept so old calls still work. The random creepy noises are gone; false only cancels a waiting whisper. */
     public void setHorrorEvents(boolean on) {
-        horrorEvents = on;
         if (!on) whisperTimer = -1f;   // no whisper after the game is over
     }
 
@@ -190,19 +191,15 @@ public class SoundManager {
 
     /** Call once per frame (Main does it). */
     public void update(float delta) {
-        clock += delta;
-
         // glide each loop toward its target volume
         for (int i = 0; i < loops.length; i++) {
             // watchdog: if a loop ever stops by itself, start it again, so the storm never goes quiet
-            if (ambienceOn && loops[i] != null && !loops[i].isPlaying()) loops[i].play();
+            if (ambienceOn && loops[i] != null && (i == 0 || MUSIC_ENABLED) && !loops[i].isPlaying()) loops[i].play();
 
             float step = FADE_SPEED * delta;
             if (volume[i] < target[i]) volume[i] = Math.min(target[i], volume[i] + step);
             else volume[i] = Math.max(target[i], volume[i] - step);
-            // the rain slowly gets a little louder and softer, so it never sounds like a repeating recording
-            float drift = (i == 0) ? 0.93f + 0.07f * MathUtils.sin(clock * 0.13f) + 0.04f * MathUtils.sin(clock * 0.047f) : 1f;
-            if (loops[i] != null) loops[i].setVolume(volume[i] * LOOP_MAX[i] * drift * master);
+            if (loops[i] != null) loops[i].setVolume(volume[i] * LOOP_MAX[i] * master);
         }
 
         // the whisper that follows a mistake
@@ -211,18 +208,6 @@ public class SoundManager {
             if (whisperTimer < 0f) {
                 whisperTimer = -1f;
                 whisper(whisperVol);
-            }
-        }
-
-        // random creepy noises
-        if (horrorEvents) {
-            creepyTimer -= delta;
-            if (creepyTimer <= 0f) {
-                creepyTimer = MathUtils.random(CREEPY_MIN, CREEPY_MAX);
-                Sound s = effects.get(CREEPY[MathUtils.random(CREEPY.length - 1)]);
-                if (s != null) {
-                    s.play(MathUtils.random(0.25f, 0.55f) * master, MathUtils.random(0.8f, 1.1f), MathUtils.random(-0.8f, 0.8f));
-                }
             }
         }
 

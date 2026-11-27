@@ -55,22 +55,24 @@ public class OpeningScene implements Screen {
         lightning = new Lightning(game.audio, 3f, 6f, 14f);
 
         // lights still on: just the storm outside, no horror yet
-        game.audio.setMood(0.4f, 0.12f, 0f);
+        // lights still on: just the storm outside, no horror yet
+        game.audio.setMood(0.6f, 0f, 0f);
         game.audio.setMusic(0.3f, 0f);          // soft, wrong-sounding music box
         game.audio.setHorrorEvents(false);
         game.audio.setHeartbeat(0f);
     }
 
     /** Called when a new line starts: the sound follows the mood of the scene. */
+    /** Called when a new line starts: the sound follows the mood of the scene. */
     private void onLineChanged() {
         int mode = lines[index].mode;
         if (mode == 1) {                       // the brownout
             game.audio.play("sfx_power_down");
             game.audio.thunder(0.9f);
-            game.audio.setMood(0.4f, 0.12f, 0f);
+            game.audio.setMood(0.6f, 0f, 0f);
             game.audio.setMusic(0f, 0f);        // the music dies with the lights
-        } else if (mode == 2) {                // dark room: the horror drone creeps in
-            game.audio.setMood(0.6f, 0.35f, 0.55f);
+        } else if (mode == 2) {                // dark room: the storm gets a little louder
+            game.audio.setMood(0.7f, 0f, 0f);
             game.audio.setMusic(0f, 0.45f);     // tense horror music creeps in
         }
     }

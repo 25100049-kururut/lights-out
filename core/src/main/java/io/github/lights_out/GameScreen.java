@@ -140,6 +140,23 @@ public class GameScreen implements Screen {
     private final Array<SeepDoor> seepDoors = new Array<>();
     private boolean hasCloth = false;      // the cloth from the storage room (task 6)
 
+    // ---- task 7: store the emergency kit ----
+    private final MedkitMinigame medkitGame = new MedkitMinigame();
+    private final boolean[] kitFound = new boolean[MedkitMinigame.NAMES.length]; // which materials were collected
+    private boolean kitShown = false;      // the materials were added to the kitchen drawers
+    private int kitWrongIndex = 0;
+    private static final Rectangle MEDKIT_AREA = new Rectangle(708, 330, 62, 54); // the medkit next to the bed (bedroom)
+    // yellow hint dots for each place to search: room, x, y (kitchen drawer 1, kitchen drawer 2, kitchen cabinet, living drawer, storage cabinet)
+    private static final String[] BOX_ROOM = {"kitchen", "kitchen", "kitchen", "living", "storage2"};
+    private static final float[] BOX_MARK_X = {518f, 623f, 570f, 724f, 1067f};
+    private static final float[] BOX_MARK_Y = {388f, 388f, 307f, 365f, 233f};
+    // What you say when you put a material in the wrong outline
+    private static final String[] KIT_WRONG = {
+        "That doesn't go there...",
+        "Wrong spot. Look at the outline.",
+        "It doesn't fit! Check the shape."
+    };
+
     private boolean gameOver = false;
     private float gameOverTimer = 0f;
     private String gameOverTitle = "THE POWER CAME BACK";
@@ -214,6 +231,12 @@ public class GameScreen implements Screen {
         }
 
         current = rooms.get("bedroom");
+
+        if (startTask >= 7) {
+            for (int i = 0; i < kitFound.length; i++) kitFound[i] = true;
+            kitShown = true;
+            drawers.showKitItems();
+        }
     }
 
     private void addRoom(Room r) {
@@ -230,6 +253,7 @@ public class GameScreen implements Screen {
         // Living room: right door -> bedroom, left side of screen -> kitchen
         Room living = new Room("living", "Living Room", "temp_living_room.png", 1f);
         living.addHotspot(Hotspot.fromImage(1510, 360, 1790, 880, "bedroom"));
+        living.addHotspot(Hotspot.actionFromImage(1000, 488, 1172, 530, "drawer3"));   // the drawer of the little table
         living.setLeftTarget("kitchen");
         addRoom(living);
 
@@ -238,6 +262,7 @@ public class GameScreen implements Screen {
         kitchen.addHotspot(Hotspot.fromImage(445, 265, 570, 615, "storage1"));
         kitchen.addHotspot(Hotspot.actionFromImage(715, 458, 840, 506, "drawer0"));
         kitchen.addHotspot(Hotspot.actionFromImage(843, 458, 1025, 506, "drawer1"));
+        kitchen.addHotspot(Hotspot.actionFromImage(690, 508, 1020, 585, "drawer2"));   // the cabinet under the counter
         kitchen.setLeftTarget("living");
         kitchen.setRightTarget("living");
         addRoom(kitchen);
@@ -251,6 +276,7 @@ public class GameScreen implements Screen {
         // Storage 2: left AND right side of screen -> storage 1, door -> kitchen
         Room storage2 = new Room("storage2", "Storage Room 2", "temp_storage_2.png", 1f);
         storage2.addHotspot(Hotspot.fromImage(1090, 248, 1220, 585, "kitchen"));
+        storage2.addHotspot(Hotspot.actionFromImage(1485, 540, 1715, 750, "drawer4")); // the cabinet
         storage2.setLeftTarget("storage1");
         storage2.setRightTarget("storage1");
         addRoom(storage2);
@@ -380,6 +406,7 @@ public class GameScreen implements Screen {
         minigame.close();
         leakGame.close();
         unplugGame.close();
+        medkitGame.close();
         doorGame.close();
         towelGame.close();
         game.audio.setMood(0.1f, 0.05f, 0f);   // the storm goes quiet: only the scream (jumpscare.wav)
@@ -446,6 +473,46 @@ public class GameScreen implements Screen {
         return Math.abs(x - CLOTH_X) <= CLOTH_W / 2f + 10f && Math.abs(y - CLOTH_Y) <= 55f;
     }
 
+    private int kitCount() {
+        int n = 0;
+        for (boolean b : kitFound) if (b) n++;
+        return n;
+    }
+
+    /** The medkit in the bedroom (next to the bed), once task 7 has started. */
+    private boolean medkitAt(float x, float y) {
+        return currentTask >= 6 && current.getId().equals("bedroom") && MEDKIT_AREA.contains(x, y);
+    }
+
+    private void openMedkit() {
+        int total = MedkitMinigame.NAMES.length;
+        if (currentTask > 6 || medkitGame.isDone()) {
+            dialogue.say("The kit is already packed.");
+        } else if (kitCount() < total) {
+            dialogue.say("An empty first aid case. I still need " + (total - kitCount()) + " more things for it.");
+        } else {
+            game.audio.play("sfx_click", 0.8f, 0.9f, 0f);
+            medkitGame.open();
+        }
+    }
+
+    /** A medkit material was grabbed from a drawer or cabinet. Returns true if it was collected. */
+    private boolean collectKitItem(Item item) {
+        int idx = MedkitMinigame.indexOf(item.getName());
+        if (idx < 0 || kitFound[idx]) return false;
+        kitFound[idx] = true;
+        item.setVisible(false);
+        game.audio.play("sfx_pickup");
+        int left = MedkitMinigame.NAMES.length - kitCount();
+        if (left == 0) {
+            dialogue.say("Got " + MedkitMinigame.LABELS[idx] + ". That's everything!",
+                "Now where's the medkit? I think I left it in my room, next to the bed.");
+        } else {
+            dialogue.say("Got " + MedkitMinigame.LABELS[idx] + ". " + left + " more things to find.");
+        }
+        return true;
+    }
+
     /** The player grabbed an item inside a drawer. */
     private void onGrab(Item item, float x, float y) {
         if (item.getName().equals("flashlight")) {
@@ -466,6 +533,8 @@ public class GameScreen implements Screen {
             dialogue.say("Found it! Come on, turn on...",
                 "The battery is almost dead. It barely lights anything.",
                 "The windows are rattling... I have to close every one!");
+        } else if (currentTask == 6 && collectKitItem(item)) {
+            // a medkit material went into the bag
         } else if (item.isSharpAt(x, y)) {
             // only the sharp part (blade, tip, prongs) hurts; handles are safe
             drawers.hurt();
@@ -511,7 +580,9 @@ public class GameScreen implements Screen {
     public void render(float delta) {
         // ESC closes the minigame or the drawer first, otherwise goes back to the menu
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            if (towelGame.isActive()) {
+            if (medkitGame.isActive()) {
+                medkitGame.close();
+            } else if (towelGame.isActive()) {
                 towelGame.close();
             } else if (doorGame.isActive()) {
                 doorGame.close();
@@ -548,6 +619,13 @@ public class GameScreen implements Screen {
         minigame.update(delta);
         leakGame.update(delta, mouse.x);
         unplugGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
+        medkitGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
+
+        // task 7: the medkit materials appear in the kitchen drawers once the task starts
+        if (currentTask >= 6 && !kitShown) {
+            kitShown = true;
+            drawers.showKitItems();
+        }
         doorGame.update(delta, Gdx.input.justTouched());
         towelGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
         for (GameWindow w : windows) w.update(delta);
@@ -675,6 +753,23 @@ public class GameScreen implements Screen {
             return;
         }
 
+        // task 7: packing the medkit
+        if (medkitGame.takePlaced() > 0) {
+            game.audio.play("sfx_ding", 0.8f, MathUtils.random(0.95f, 1.1f), 0f);
+        }
+        int kitWrong = medkitGame.takeFails();
+        if (kitWrong > 0) {
+            game.audio.play("sfx_clatter", 0.8f, MathUtils.random(0.9f, 1.1f), 0f);
+            fail(kitWrong, KIT_WRONG[kitWrongIndex % KIT_WRONG.length]);
+            kitWrongIndex++;
+        }
+        if (medkitGame.takeFinished()) {
+            game.audio.play("sfx_shut");
+            currentTask = Math.max(currentTask, 7);
+            gainChances();
+            dialogue.say("The kit is packed and ready.", "Now I need to get to the storage room, quick!");
+        }
+
         // fade between rooms
         if (fadingOut) {
             fade += delta * FADE_SPEED;
@@ -695,14 +790,16 @@ public class GameScreen implements Screen {
         boolean unplugOpen = unplugGame.isActive();
         boolean doorOpen = doorGame.isActive();
         boolean towelOpen = towelGame.isActive();
+        boolean medkitOpen = medkitGame.isActive();
         boolean roomActive = !busy && !drawerOpen && !windowOpen && !leakOpen && !unplugOpen && !doorOpen
-            && !towelOpen;
+            && !towelOpen && !medkitOpen;
 
         boolean inside = mouse.x >= 0 && mouse.x <= Main.WORLD_WIDTH
             && mouse.y >= 0 && mouse.y <= Main.WORLD_HEIGHT;
 
         Hotspot hs = (roomActive && inside) ? current.hotspotAt(mouse.x, mouse.y) : null;
         boolean free = roomActive && inside && hs == null;
+        boolean hoverMedkit = free && medkitAt(mouse.x, mouse.y);
         GameWindow openWindow = free ? windowAt(mouse.x, mouse.y, false) : null;  // an open window
         GameWindow shutWindow = free ? windowAt(mouse.x, mouse.y, true) : null;   // an already closed window
         Leak hoverLeak = free ? leakAt(mouse.x, mouse.y) : null;
@@ -731,6 +828,7 @@ public class GameScreen implements Screen {
         Gdx.graphics.setSystemCursor(
             (hs != null || openWindow != null || overPuddle || overPlugged || overUnlocked || overLeft || overRight
                 || overSeep || hoverCloth || towelOpen
+                || hoverMedkit || (medkitOpen && medkitGame.isOverPiece(mouse.x, mouse.y))
                 || hoverItem != null || drawers.isDragging() || overButton || overPlug)
                 ? Cursor.SystemCursor.Hand
                 : Cursor.SystemCursor.Arrow);
@@ -739,7 +837,7 @@ public class GameScreen implements Screen {
         if (windowOpen && !busy) {
             boolean pressed = Gdx.input.justTouched() && overButton;
             if (pressed || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) onWindowPress();
-        } else if (leakOpen || unplugOpen || doorOpen || towelOpen) {
+        } else if (leakOpen || unplugOpen || doorOpen || towelOpen || medkitOpen) {
             // the minigames read the mouse and keys by themselves; here we only add the door rattle sound
             if (doorOpen && (Gdx.input.justTouched() || Gdx.input.isKeyJustPressed(Input.Keys.SPACE))) {
                 game.audio.play("sfx_rattle", 0.5f, MathUtils.random(0.8f, 1.25f), 0f);
@@ -761,11 +859,20 @@ public class GameScreen implements Screen {
         } else if (!busy && Gdx.input.justTouched()) {
             if (hs != null) {
                 if (hs.getAction() != null) {
-                    drawers.open(hs.getAction().equals("drawer0") ? 0 : 1);
-                    game.audio.play("sfx_drawer");   // the drawer slides open
+                    int box = Integer.parseInt(hs.getAction().substring("drawer".length()));
+                    if (box >= 2 && currentTask < 6) {
+                        // the cabinets and the living room drawer only matter for task 7
+                        game.audio.play("sfx_clatter", 0.3f, 1.2f, 0f);
+                        dialogue.say("Just old stuff in here. Nothing I need right now.");
+                    } else {
+                        drawers.open(box);
+                        game.audio.play("sfx_drawer");   // the drawer slides open
+                    }
                 } else {
                     goTo(hs.getTargetRoom());
                 }
+            } else if (hoverMedkit) {
+                openMedkit();
             } else if (openWindow != null) {
                 minigame.open(openWindow);
             } else if (shutWindow != null) {
@@ -835,9 +942,10 @@ public class GameScreen implements Screen {
         if (currentTask >= 3) drawDeviceMarks();
         if (currentTask >= 4) drawDoorMarks();
         if (currentTask >= 5) drawSeepMarks();
+        drawKitMarks();
 
         // edge shadows (and faint light) on the sides that lead somewhere
-        if (!drawerOpen && !windowOpen && !leakOpen && !unplugOpen && !doorOpen && !towelOpen) {
+        if (!drawerOpen && !windowOpen && !leakOpen && !unplugOpen && !doorOpen && !towelOpen && !medkitOpen) {
             if (current.getLeftTarget() != null) drawEdgeShade(true, leftReveal);
             if (current.getRightTarget() != null) drawEdgeShade(false, rightReveal);
         }
@@ -863,6 +971,7 @@ public class GameScreen implements Screen {
         unplugGame.render(game.batch, game.font);
         doorGame.render(game.batch, game.font);
         towelGame.render(game.batch, game.font);
+        medkitGame.render(game.batch, game.font);
 
         // running out of time: darker, redder and pulsing (on top of everything)
         drawTimerDread(delta);
@@ -887,6 +996,11 @@ public class GameScreen implements Screen {
         else if (currentTask == 4) info = "Doors locked: " + (doors.size - doorsLeft()) + " of " + doors.size;
         else if (currentTask == 5) info = hasCloth ? "Doors sealed: " + (seepDoors.size - seepLeft()) + " of " + seepDoors.size
             : "find a cloth in the storage room";
+        else if (currentTask == 6) info = kitCount() < MedkitMinigame.NAMES.length
+            ? "Materials found: " + kitCount() + " of " + MedkitMinigame.NAMES.length
+            : (medkitGame.placedCount() > 0
+            ? "Packed: " + medkitGame.placedCount() + " of " + MedkitMinigame.NAMES.length
+            : "bring them to the medkit in the bedroom");
         else info = OBJECTIVE_INFO[currentTask];
         game.font.getData().setScale(1.2f);
         game.font.setColor(0.85f, 0.85f, 0.85f, 1f);
@@ -1132,6 +1246,23 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
+    /** Task 7: yellow dots where a medkit material is still hiding, then on the medkit once everything is found. */
+    private void drawKitMarks() {
+        if (currentTask != 6) return;
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        if (kitCount() < MedkitMinigame.NAMES.length) {
+            for (int i = 0; i < DrawerView.BOX_COUNT; i++) {
+                if (!BOX_ROOM[i].equals(current.getId()) || !drawers.hasMaterial(i)) continue;
+                setMarkColor(false, BOX_MARK_X[i]);
+                shapes.circle(BOX_MARK_X[i], BOX_MARK_Y[i], 6f);
+            }
+        } else if (current.getId().equals("bedroom") && !medkitGame.isDone()) {
+            setMarkColor(false, MEDKIT_AREA.x);
+            shapes.circle(MEDKIT_AREA.x + MEDKIT_AREA.width / 2f, MEDKIT_AREA.y + MEDKIT_AREA.height + 12f, 7f);
+        }
+        shapes.end();
+    }
+
     private void setMarkColor(boolean done, float seed) {
         if (done) {
             shapes.setColor(0.2f, 0.85f, 0.35f, 0.9f);
@@ -1199,6 +1330,7 @@ public class GameScreen implements Screen {
         unplugGame.dispose();
         doorGame.dispose();
         towelGame.dispose();
+        medkitGame.dispose();
         jumpscare.dispose();
         shapes.dispose();
     }

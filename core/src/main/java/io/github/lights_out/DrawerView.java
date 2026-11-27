@@ -8,28 +8,41 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
 
-/** The screen that shows what is inside a drawer. Items are dark, can be dragged, and some are sharp. */
+/**
+ * The screen that shows what is inside a drawer or a cabinet. Items can be dragged, and some are sharp.
+ * There are 5 places to search:
+ * 0 and 1 = the two kitchen drawers (the flashlight is buried in one of them),
+ * 2 = the kitchen cabinet, 3 = the living room drawer, 4 = the cabinet in the storage room.
+ */
 public class DrawerView {
+    public static final int BOX_COUNT = 5;
+
     private static final float PANEL_X = 190f;
     private static final float PANEL_Y = 150f;
     private static final float PANEL_W = 900f;
     private static final float PANEL_H = 420f;
 
-    private static final float ITEM_DARKNESS = 0.6f; // lower = darker items = harder to find
-    private static final float HURT_TIME = 0.4f;     // how long the red flash lasts
+    private static final float DARK_FLASHLIGHT = 0.6f; // the kitchen drawers: lower = darker = harder to find things
+    private static final float DARK_OTHER = 0.9f;      // the other places are easier to see
+    private static final float HURT_TIME = 0.4f;       // how long the red flash lasts
 
-    private final Array<Item> drawer0 = new Array<>();
-    private final Array<Item> drawer1 = new Array<>();
+    private static final String[] TITLES = {
+        "Searching the drawer...", "Searching the drawer...", "Searching the cabinet...",
+        "Searching the drawer...", "Searching the cabinet..."
+    };
+
+    private final Array<Array<Item>> boxes = new Array<>();
+    private final Array<Item> kitHidden = new Array<>();  // medkit materials that only show up when task 7 starts
     private final Item flashlight;
     private final Texture pixel;
 
     private boolean loaded = false;
-    private int open = -1;       // -1 = closed, 0 or 1 = which drawer is open
+    private int open = -1;       // -1 = closed, otherwise which place is open
     private Item dragged = null; // the item being dragged right now
     private float grabDX, grabDY;
     private float hurtTimer = 0f;
 
-    /** flashlightDrawer: 0 or 1, the drawer the flashlight is buried in. */
+    /** flashlightDrawer: 0 or 1, the kitchen drawer the flashlight is buried in. */
     public DrawerView(int flashlightDrawer) {
         Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         pm.setColor(Color.WHITE);
@@ -37,15 +50,30 @@ public class DrawerView {
         pixel = new Texture(pm);
         pm.dispose();
 
-        Item f = buildBuriedDrawer(flashlightDrawer == 0 ? drawer0 : drawer1);
-        buildDecoyDrawer(flashlightDrawer == 0 ? drawer1 : drawer0);
+        for (int i = 0; i < BOX_COUNT; i++) boxes.add(new Array<Item>());
+
+        Item f = buildBuriedDrawer(boxes.get(flashlightDrawer == 0 ? 0 : 1));
+        buildDecoyDrawer(boxes.get(flashlightDrawer == 0 ? 1 : 0));
         flashlight = f;
+
+        // Task 7: medkit materials in the kitchen drawers (hidden until the task starts)
+        addHidden(boxes.get(0), new Item("thermometer", "thermometer.png", false, 320, 370, 215, 0));
+        addHidden(boxes.get(1), new Item("bandaid", "bandaid.png", false, 320, 370, 150, -10));
+
+        buildKitchenCabinet(boxes.get(2));
+        buildLivingDrawer(boxes.get(3));
+        buildStorageCabinet(boxes.get(4));
+    }
+
+    private void addHidden(Array<Item> list, Item it) {
+        it.setVisible(false);
+        list.add(it);
+        kitHidden.add(it);
     }
 
     /**
      * The flashlight is at the bottom of the pile. The sharp things lie on top of it,
      * and the harmless pills and key cover the only part that is free of sharp things.
-     * Move the pills and the key away to reach the flashlight safely.
      * Item(name, file, dangerous?, x, y, size, rotation). Items are drawn in this order.
      */
     private Item buildBuriedDrawer(Array<Item> list) {
@@ -59,27 +87,51 @@ public class DrawerView {
         return f;
     }
 
-    /** The other drawer: no flashlight, just a few things. */
+    /** The other kitchen drawer: no flashlight, just a few things. */
     private void buildDecoyDrawer(Array<Item> list) {
         list.add(new Item("fork", "fork.png", true, 800, 330, 230, 60));
         list.add(new Item("key", "key_2.png", false, 460, 400, 150, 25));
         list.add(new Item("key", "key_3.png", false, 600, 280, 150, -40));
     }
 
+    /** Under the kitchen counter: the alcohol and a knife. */
+    private void buildKitchenCabinet(Array<Item> list) {
+        list.add(new Item("alcohol", "alcohol.png", false, 410, 360, 215, 0));
+        list.add(new Item("key", "key_3.png", false, 590, 470, 130, 30));
+        list.add(new Item("knife", "knife.png", true, 720, 350, 300, 20));
+    }
+
+    /** The drawer in the living room: the bandage and scissors. */
+    private void buildLivingDrawer(Array<Item> list) {
+        list.add(new Item("bandage", "bandage.png", false, 410, 350, 190, 0));
+        list.add(new Item("key", "key_1.png", false, 580, 470, 120, 70));
+        list.add(new Item("scissors", "scissors.png", true, 730, 335, 250, -25));
+    }
+
+    /** The cabinet in the storage room: the matches, a screwdriver and a fork. */
+    private void buildStorageCabinet(Array<Item> list) {
+        list.add(new Item("matches", "match.png", false, 420, 350, 160, -15));
+        list.add(new Item("fork", "fork.png", true, 610, 450, 220, 20));
+        list.add(new Item("screwdriver", "screwdriver.png", true, 730, 350, 290, 70));
+    }
+
     private void ensureLoaded() {
         if (loaded) return;
-        for (Item it : drawer0) it.load();
-        for (Item it : drawer1) it.load();
+        for (Array<Item> list : boxes) for (Item it : list) it.load();
         loaded = true;
     }
 
     private Array<Item> current() {
-        return open == 0 ? drawer0 : drawer1;
+        return boxes.get(open);
     }
 
-    public void open(int drawer) {
+    private float darkness() {
+        return (open == 0 || open == 1) ? DARK_FLASHLIGHT : DARK_OTHER;
+    }
+
+    public void open(int box) {
         ensureLoaded();
-        open = drawer;
+        open = MathUtils.clamp(box, 0, BOX_COUNT - 1);
         dragged = null;
     }
 
@@ -92,6 +144,20 @@ public class DrawerView {
     public boolean isDragging() { return dragged != null; }
 
     public void takeFlashlight() { flashlight.setVisible(false); }
+
+    /** Task 7 starts: the medkit materials appear in the kitchen drawers. */
+    public void showKitItems() {
+        for (Item it : kitHidden) it.setVisible(true);
+    }
+
+    /** True if this place still has a medkit material in it that was not collected yet. */
+    public boolean hasMaterial(int box) {
+        if (box < 0 || box >= BOX_COUNT) return false;
+        for (Item it : boxes.get(box)) {
+            if (it.isVisible() && MedkitMinigame.isMaterial(it.getName())) return true;
+        }
+        return false;
+    }
 
     /** Call when the player gets hurt: flashes the screen red. */
     public void hurt() { hurtTimer = HURT_TIME; }
@@ -146,14 +212,15 @@ public class DrawerView {
         batch.setColor(0f, 0f, 0f, 0.82f);
         batch.draw(pixel, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
 
-        // drawer frame and inside
+        // frame and inside
         batch.setColor(0.22f, 0.15f, 0.10f, 1f);
         batch.draw(pixel, PANEL_X - 12, PANEL_Y - 12, PANEL_W + 24, PANEL_H + 24);
         batch.setColor(0.09f, 0.09f, 0.11f, 1f);
         batch.draw(pixel, PANEL_X, PANEL_Y, PANEL_W, PANEL_H);
 
         // items
-        for (Item it : current()) it.draw(batch, ITEM_DARKNESS);
+        float shade = darkness();
+        for (Item it : current()) it.draw(batch, shade);
 
         // red flash when hurt
         if (hurtTimer > 0f) {
@@ -162,10 +229,10 @@ public class DrawerView {
         }
         batch.setColor(Color.WHITE);
 
-        // labels (above the drawer, so the dialogue bar never covers them)
+        // labels (above the panel, so the dialogue bar never covers them)
         font.getData().setScale(1.5f);
         font.setColor(0.75f, 0.75f, 0.75f, 1f);
-        font.draw(batch, "Searching the drawer...", PANEL_X, PANEL_Y + PANEL_H + 48);
+        font.draw(batch, TITLES[open], PANEL_X, PANEL_Y + PANEL_H + 48);
         font.getData().setScale(1.1f);
         font.setColor(0.55f, 0.55f, 0.55f, 1f);
         font.draw(batch, "Drag items to move them. Watch out for sharp edges and tips!   Click outside or press ESC to close.",
@@ -178,7 +245,6 @@ public class DrawerView {
 
     public void dispose() {
         pixel.dispose();
-        for (Item it : drawer0) it.dispose();
-        for (Item it : drawer1) it.dispose();
+        for (Array<Item> list : boxes) for (Item it : list) it.dispose();
     }
 }

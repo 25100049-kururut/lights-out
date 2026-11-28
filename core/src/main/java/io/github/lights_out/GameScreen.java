@@ -6,6 +6,7 @@ import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Cursor;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
@@ -143,13 +144,19 @@ public class GameScreen implements Screen {
     // ---- task 7: store the emergency kit ----
     private final MedkitMinigame medkitGame = new MedkitMinigame();
     private final boolean[] kitFound = new boolean[MedkitMinigame.NAMES.length]; // which materials were collected
-    private boolean kitShown = false;      // the materials were added to the kitchen drawers
     private int kitWrongIndex = 0;
     private static final Rectangle MEDKIT_AREA = new Rectangle(708, 330, 62, 54); // the medkit next to the bed (bedroom)
-    // yellow hint dots for each place to search: room, x, y (kitchen drawer 1, kitchen drawer 2, kitchen cabinet, living drawer, storage cabinet)
-    private static final String[] BOX_ROOM = {"kitchen", "kitchen", "kitchen", "living", "storage2"};
-    private static final float[] BOX_MARK_X = {454f, 593f, 526f, 783f, 1063f};
-    private static final float[] BOX_MARK_Y = {388f, 388f, 312f, 352f, 192f};
+    // yellow hint dots for each place to search: room, x, y
+    // (kitchen drawer 1, kitchen drawer 2, bottom kitchen drawer left, bottom kitchen drawer right, top kitchen cabinet, living drawer)
+    private static final String[] BOX_ROOM = {"kitchen", "kitchen", "kitchen", "kitchen", "kitchen", "living"};
+    private static final float[] BOX_MARK_X = {454f, 593f, 459f, 590f, 659f, 783f};
+    private static final float[] BOX_MARK_Y = {388f, 388f, 312f, 312f, 578f, 352f};
+
+    // The box of matches lying on the kitchen table: centre x, centre y, width, height, tilt (world units / degrees)
+    private static final int MATCH_INDEX = MedkitMinigame.indexOf("matches");
+    private static final float MATCH_X = 900f, MATCH_Y = 283f, MATCH_W = 62f, MATCH_H = 48f, MATCH_ROT = 6f;
+    private static final float MATCH_SHADE = 0.6f;   // matches the dim light of the room
+    private Texture matchTex;
     // What you say when you put a material in the wrong outline
     private static final String[] KIT_WRONG = {
         "That doesn't go there...",
@@ -206,6 +213,9 @@ public class GameScreen implements Screen {
 
         buildRooms();
 
+        matchTex = new Texture(Gdx.files.internal("match.png"), true);
+        matchTex.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+
         if (startTask >= 1) {
             flashlightFound = true;
             lightLevel = 1f;
@@ -234,8 +244,6 @@ public class GameScreen implements Screen {
 
         if (startTask >= 7) {
             for (int i = 0; i < kitFound.length; i++) kitFound[i] = true;
-            kitShown = true;
-            drawers.showKitItems();
         }
     }
 
@@ -258,11 +266,12 @@ public class GameScreen implements Screen {
         living.setOpenWindowTexturePath(2, "livingroom_second_ow_with_leak.png");    // only the right window is open
         living.setOpenWindowTexturePath(3, "livingroom_both_ow_with_leak.png");      // both windows are open
         living.addHotspot(Hotspot.fromImage(2230, 500, 2570, 1300, "bedroom", 2576f, 1449f));
-        living.addHotspot(Hotspot.actionFromImage(1390, 725, 1760, 775, "drawer3", 2576f, 1449f));   // the drawer of the little table
+        living.addHotspot(Hotspot.actionFromImage(1390, 725, 1760, 775, "drawer5", 2576f, 1449f));   // the drawer of the little table
         living.setLeftTarget("kitchen");
         addRoom(living);
 
-        // Kitchen: left door -> storage 1, left AND right side of screen -> living room, two drawers
+        // Kitchen: left door -> storage 1, left AND right side of screen -> living room, two small drawers,
+        // two bottom drawers and the top cabinet
         // (its pictures are 2048x1152: the click areas below are pixels in that picture)
         Room kitchen = new Room("kitchen", "Kitchen", "kitchen_cw_no_leak.png", 1f);
         kitchen.setLeakTexturePath("kitchen_cw_with_leak.png");        // shown while the puddle is there
@@ -270,7 +279,9 @@ public class GameScreen implements Screen {
         kitchen.addHotspot(Hotspot.fromImage(372, 360, 482, 705, "storage1", 2048f, 1152f));
         kitchen.addHotspot(Hotspot.actionFromImage(633, 568, 822, 600, "drawer0", 2048f, 1152f));
         kitchen.addHotspot(Hotspot.actionFromImage(845, 568, 1052, 600, "drawer1", 2048f, 1152f));
-        kitchen.addHotspot(Hotspot.actionFromImage(635, 602, 1050, 702, "drawer2", 2048f, 1152f));   // the cabinet under the counter
+        kitchen.addHotspot(Hotspot.actionFromImage(638, 600, 832, 706, "drawer2", 2048f, 1152f));    // bottom kitchen drawer (left)
+        kitchen.addHotspot(Hotspot.actionFromImage(838, 600, 1050, 706, "drawer3", 2048f, 1152f));   // bottom kitchen drawer (right)
+        kitchen.addHotspot(Hotspot.actionFromImage(820, 160, 1290, 295, "drawer4", 2048f, 1152f));   // the top kitchen cabinet (with the shelf)
         kitchen.setLeftTarget("living");
         kitchen.setRightTarget("living");
         addRoom(kitchen);
@@ -286,7 +297,7 @@ public class GameScreen implements Screen {
         Room storage2 = new Room("storage2", "Storage Room 2", "storageroom2_no_leak.png", 1f);
         storage2.setLeakTexturePath("storageroom2_with_leak.png");   // shown while the puddle is there
         storage2.addHotspot(Hotspot.fromImage(1345, 352, 1575, 900, "kitchen", 2576f, 1449f));
-        storage2.addHotspot(Hotspot.actionFromImage(1965, 835, 2325, 1290, "drawer4", 2576f, 1449f)); // the cabinet
+        // (the boxes in this room are only decoration: they cannot be clicked or opened)
         storage2.setLeftTarget("storage1");
         storage2.setRightTarget("storage1");
         addRoom(storage2);
@@ -530,8 +541,14 @@ public class GameScreen implements Screen {
     private boolean collectKitItem(Item item) {
         int idx = MedkitMinigame.indexOf(item.getName());
         if (idx < 0 || kitFound[idx]) return false;
-        kitFound[idx] = true;
         item.setVisible(false);
+        takeKitMaterial(idx);
+        return true;
+    }
+
+    /** A medkit material went into the bag (from a drawer, or the matches from the kitchen table). */
+    private void takeKitMaterial(int idx) {
+        kitFound[idx] = true;
         game.audio.play("sfx_pickup");
         int left = MedkitMinigame.NAMES.length - kitCount();
         if (left == 0) {
@@ -540,7 +557,15 @@ public class GameScreen implements Screen {
         } else {
             dialogue.say("Got " + MedkitMinigame.LABELS[idx] + ". " + left + " more things to find.");
         }
-        return true;
+    }
+
+    /** The box of matches on the kitchen table (until it is picked up). */
+    private boolean matchOnTable() {
+        return current.getId().equals("kitchen") && !kitFound[MATCH_INDEX];
+    }
+
+    private boolean matchAt(float x, float y) {
+        return matchOnTable() && Math.abs(x - MATCH_X) <= MATCH_W / 2f + 8f && Math.abs(y - MATCH_Y) <= MATCH_H / 2f + 10f;
     }
 
     /** The player grabbed an item inside a drawer. */
@@ -651,11 +676,6 @@ public class GameScreen implements Screen {
         unplugGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
         medkitGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
 
-        // task 7: the medkit materials appear in the kitchen drawers once the task starts
-        if (currentTask >= 6 && !kitShown) {
-            kitShown = true;
-            drawers.showKitItems();
-        }
         doorGame.update(delta, Gdx.input.justTouched());
         towelGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
         for (GameWindow w : windows) w.update(delta);
@@ -837,6 +857,7 @@ public class GameScreen implements Screen {
         MainDoor hoverDoor = free ? doorAt(mouse.x, mouse.y) : null;
         SeepDoor hoverSeep = free ? seepAt(mouse.x, mouse.y) : null;
         boolean hoverCloth = free && clothAt(mouse.x, mouse.y);
+        boolean hoverMatch = free && matchAt(mouse.x, mouse.y);
         boolean overLeft = roomActive && inside && current.getLeftTarget() != null && mouse.x < EDGE_ZONE;
         boolean overRight = roomActive && inside && current.getRightTarget() != null
             && mouse.x > Main.WORLD_WIDTH - EDGE_ZONE;
@@ -857,7 +878,7 @@ public class GameScreen implements Screen {
         boolean overPlug = unplugOpen && (unplugGame.isGrabbed() || unplugGame.isOverPlug(mouse.x, mouse.y));
         Gdx.graphics.setSystemCursor(
             (hs != null || openWindow != null || overPuddle || overPlugged || overUnlocked || overLeft || overRight
-                || overSeep || hoverCloth || towelOpen
+                || overSeep || hoverCloth || hoverMatch || towelOpen
                 || hoverMedkit || (medkitOpen && medkitGame.isOverPiece(mouse.x, mouse.y))
                 || hoverItem != null || drawers.isDragging() || overButton || overPlug)
                 ? Cursor.SystemCursor.Hand
@@ -877,6 +898,11 @@ public class GameScreen implements Screen {
                 if (hoverItem != null) {
                     Item grabbed = drawers.grab(mouse.x, mouse.y);
                     if (grabbed != null) onGrab(grabbed, mouse.x, mouse.y);
+                } else if (drawers.isOverBuriedFlashlight(mouse.x, mouse.y)) {
+                    // something is still lying on top of it: it cannot be grabbed yet
+                    game.audio.play("sfx_clatter", 0.35f, 0.9f, 0f);
+                    dialogue.say("The flashlight is buried under all this stuff...",
+                        "I have to move everything off it first!");
                 } else if (!drawers.insidePanel(mouse.x, mouse.y)) {
                     drawers.close();
                     game.audio.play("sfx_drawer_close");
@@ -903,6 +929,13 @@ public class GameScreen implements Screen {
                 }
             } else if (hoverMedkit) {
                 openMedkit();
+            } else if (hoverMatch) {
+                if (currentTask == 6) {
+                    takeKitMaterial(MATCH_INDEX);
+                } else {
+                    game.audio.play("sfx_click", 0.5f, 1.2f, 0f);
+                    dialogue.say("A box of matches.", "I don't need it right now.");
+                }
             } else if (openWindow != null) {
                 minigame.open(openWindow);
             } else if (shutWindow != null) {
@@ -961,6 +994,13 @@ public class GameScreen implements Screen {
         // task 6: the cloth waits in storage room 1 (the doors only get the droplet mark, see drawSeepMarks)
         if (currentTask >= 5 && !hasCloth && current.getId().equals("storage1")) {
             towelGame.drawFloorCloth(game.batch, CLOTH_X, CLOTH_Y, CLOTH_W, b);
+        }
+        // the box of matches on the kitchen table
+        if (matchOnTable()) {
+            float shade = b * MATCH_SHADE;
+            game.batch.setColor(shade, shade, shade, 1f);
+            game.batch.draw(matchTex, MATCH_X - MATCH_W / 2f, MATCH_Y - MATCH_H / 2f, MATCH_W / 2f, MATCH_H / 2f,
+                MATCH_W, MATCH_H, 1f, 1f, MATCH_ROT, 170, 279, 1367, 1063, false, false);
         }
         game.batch.setColor(Color.WHITE);
         game.batch.end();
@@ -1273,6 +1313,10 @@ public class GameScreen implements Screen {
                 setMarkColor(false, BOX_MARK_X[i]);
                 shapes.circle(BOX_MARK_X[i], BOX_MARK_Y[i], 6f);
             }
+            if (matchOnTable()) {   // the matches on the kitchen table
+                setMarkColor(false, MATCH_X);
+                shapes.circle(MATCH_X, MATCH_Y + 38f, 6f);
+            }
         } else if (current.getId().equals("bedroom") && !medkitGame.isDone()) {
             setMarkColor(false, MEDKIT_AREA.x);
             shapes.circle(MEDKIT_AREA.x + MEDKIT_AREA.width / 2f, MEDKIT_AREA.y + MEDKIT_AREA.height + 12f, 7f);
@@ -1340,6 +1384,7 @@ public class GameScreen implements Screen {
     public void dispose() {
         for (Room r : rooms.values()) r.dispose();
         drawers.dispose();
+        if (matchTex != null) matchTex.dispose();
         dialogue.dispose();
         windowFrames.dispose();
         minigame.dispose();

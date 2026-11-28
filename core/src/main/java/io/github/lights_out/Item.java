@@ -187,6 +187,23 @@ public class Item {
         }
     }
 
+    /**
+     * True if any visible part of this item lies on top of a visible part of the other item.
+     * It checks points on a grid (step = distance between the checked points, in screen units).
+     */
+    public boolean overlaps(Item other, float step) {
+        if (!visible || !other.visible || hitMap == null || other.hitMap == null) return false;
+        float dw = w * scale;
+        float dh = h * scale;
+        float r = 0.5f * (float) Math.sqrt(dw * dw + dh * dh);   // the item always fits in this circle
+        for (float y = cy - r; y <= cy + r; y += step) {
+            for (float x = cx - r; x <= cx + r; x += step) {
+                if (contains(x, y) && other.contains(x, y)) return true;
+            }
+        }
+        return false;
+    }
+
     public String getName() { return name; }
     public boolean isHazard() { return hazard; }
     public boolean isVisible() { return visible; }

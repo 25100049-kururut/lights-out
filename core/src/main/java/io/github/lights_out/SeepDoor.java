@@ -31,6 +31,17 @@ public class SeepDoor {
         return new SeepDoor(roomId, name, r, (x1 + x2) / 2f * sx, (953f - y2) * sy, (x2 - x1) * sx);
     }
 
+    /** Same, for a room picture of any size (for example the new 2048x1152 backgrounds). */
+    public static SeepDoor fromImage(String roomId, String name, float x1, float y1, float x2, float y2,
+                                     float imgW, float imgH) {
+        float sx = Main.WORLD_WIDTH / imgW;
+        float sy = Main.WORLD_HEIGHT / imgH;
+        float drop = PUDDLE_DROP * (imgH / 953f);   // keep the same click area size on the water
+        Rectangle r = new Rectangle(x1 * sx, (imgH - (y2 + drop)) * sy,
+            (x2 - x1) * sx, (y2 - y1 + drop) * sy);
+        return new SeepDoor(roomId, name, r, (x1 + x2) / 2f * sx, (imgH - y2) * sy, (x2 - x1) * sx);
+    }
+
     public boolean contains(float x, float y) { return rect.contains(x, y); }
 
     public String getRoomId() { return roomId; }

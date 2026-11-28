@@ -148,8 +148,8 @@ public class GameScreen implements Screen {
     private static final Rectangle MEDKIT_AREA = new Rectangle(708, 330, 62, 54); // the medkit next to the bed (bedroom)
     // yellow hint dots for each place to search: room, x, y (kitchen drawer 1, kitchen drawer 2, kitchen cabinet, living drawer, storage cabinet)
     private static final String[] BOX_ROOM = {"kitchen", "kitchen", "kitchen", "living", "storage2"};
-    private static final float[] BOX_MARK_X = {518f, 623f, 570f, 724f, 1067f};
-    private static final float[] BOX_MARK_Y = {388f, 388f, 307f, 365f, 233f};
+    private static final float[] BOX_MARK_X = {454f, 593f, 526f, 783f, 1063f};
+    private static final float[] BOX_MARK_Y = {388f, 388f, 312f, 352f, 192f};
     // What you say when you put a material in the wrong outline
     private static final String[] KIT_WRONG = {
         "That doesn't go there...",
@@ -251,18 +251,26 @@ public class GameScreen implements Screen {
         addRoom(bedroom);
 
         // Living room: right door -> bedroom, left side of screen -> kitchen
-        Room living = new Room("living", "Living Room", "temp_living_room.png", 1f);
-        living.addHotspot(Hotspot.fromImage(1510, 360, 1790, 880, "bedroom"));
-        living.addHotspot(Hotspot.actionFromImage(1000, 488, 1172, 530, "drawer3"));   // the drawer of the little table
+        // (its pictures are 3840x2160: the click areas below are pixels in a 2576x1449 version of them)
+        Room living = new Room("living", "Living Room", "livingroom_cw_no_leak.png", 1f);
+        living.setLeakTexturePath("livingroom_cw_with_leak.png");                    // shown while the puddle is there
+        living.setOpenWindowTexturePath(1, "livingroom_first_ow_with_leak.png");     // only the left window is open
+        living.setOpenWindowTexturePath(2, "livingroom_second_ow_with_leak.png");    // only the right window is open
+        living.setOpenWindowTexturePath(3, "livingroom_both_ow_with_leak.png");      // both windows are open
+        living.addHotspot(Hotspot.fromImage(2230, 500, 2570, 1300, "bedroom", 2576f, 1449f));
+        living.addHotspot(Hotspot.actionFromImage(1390, 725, 1760, 775, "drawer3", 2576f, 1449f));   // the drawer of the little table
         living.setLeftTarget("kitchen");
         addRoom(living);
 
         // Kitchen: left door -> storage 1, left AND right side of screen -> living room, two drawers
-        Room kitchen = new Room("kitchen", "Kitchen", "temp_kitchen.png", 1f);
-        kitchen.addHotspot(Hotspot.fromImage(445, 265, 570, 615, "storage1"));
-        kitchen.addHotspot(Hotspot.actionFromImage(715, 458, 840, 506, "drawer0"));
-        kitchen.addHotspot(Hotspot.actionFromImage(843, 458, 1025, 506, "drawer1"));
-        kitchen.addHotspot(Hotspot.actionFromImage(690, 508, 1020, 585, "drawer2"));   // the cabinet under the counter
+        // (its pictures are 2048x1152: the click areas below are pixels in that picture)
+        Room kitchen = new Room("kitchen", "Kitchen", "kitchen_cw_no_leak.png", 1f);
+        kitchen.setLeakTexturePath("kitchen_cw_with_leak.png");        // shown while the puddle is there
+        kitchen.setOpenWindowTexturePath("kitchen_ow_with_leak.png");  // shown while the window must be closed
+        kitchen.addHotspot(Hotspot.fromImage(372, 360, 482, 705, "storage1", 2048f, 1152f));
+        kitchen.addHotspot(Hotspot.actionFromImage(633, 568, 822, 600, "drawer0", 2048f, 1152f));
+        kitchen.addHotspot(Hotspot.actionFromImage(845, 568, 1052, 600, "drawer1", 2048f, 1152f));
+        kitchen.addHotspot(Hotspot.actionFromImage(635, 602, 1050, 702, "drawer2", 2048f, 1152f));   // the cabinet under the counter
         kitchen.setLeftTarget("living");
         kitchen.setRightTarget("living");
         addRoom(kitchen);
@@ -274,9 +282,11 @@ public class GameScreen implements Screen {
         addRoom(storage1);
 
         // Storage 2: left AND right side of screen -> storage 1, door -> kitchen
-        Room storage2 = new Room("storage2", "Storage Room 2", "temp_storage_2.png", 1f);
-        storage2.addHotspot(Hotspot.fromImage(1090, 248, 1220, 585, "kitchen"));
-        storage2.addHotspot(Hotspot.actionFromImage(1485, 540, 1715, 750, "drawer4")); // the cabinet
+        // (its pictures are 2576x1449: the click areas below are pixels in that picture)
+        Room storage2 = new Room("storage2", "Storage Room 2", "storageroom2_no_leak.png", 1f);
+        storage2.setLeakTexturePath("storageroom2_with_leak.png");   // shown while the puddle is there
+        storage2.addHotspot(Hotspot.fromImage(1345, 352, 1575, 900, "kitchen", 2576f, 1449f));
+        storage2.addHotspot(Hotspot.actionFromImage(1965, 835, 2325, 1290, "drawer4", 2576f, 1449f)); // the cabinet
         storage2.setLeftTarget("storage1");
         storage2.setRightTarget("storage1");
         addRoom(storage2);
@@ -284,15 +294,15 @@ public class GameScreen implements Screen {
         // The windows that must be closed. These are the windows already in the room pictures:
         // room, x, y, width, height (the click area on the window)
         windows.add(new GameWindow("bedroom", 842, 325, 123, 276));
-        windows.add(new GameWindow("living", 412, 352, 173, 200));
-        windows.add(new GameWindow("living", 702, 352, 179, 200));
-        windows.add(new GameWindow("kitchen", 568, 412, 130, 64));
+        windows.add(new GameWindow("living", 406, 408, 163, 157));
+        windows.add(new GameWindow("living", 744, 408, 168, 157));
+        windows.add(new GameWindow("kitchen", 531, 421, 130, 49));
 
         // The puddles (leaks): room, x of the middle, y of the middle, width
-        leaks.add(new Leak("kitchen", 520, 195, 120));
-        leaks.add(new Leak("living", 707, 187, 125));
+        leaks.add(new Leak("kitchen", 638, 223, 100));   // on the puddle of kitchen_cw_with_leak.png
+        leaks.add(new Leak("living", 507, 116, 160));   // on the puddle of livingroom_cw_with_leak.png
         leaks.add(new Leak("storage1", 347, 161, 115));
-        leaks.add(new Leak("storage2", 567, 168, 115));
+        leaks.add(new Leak("storage2", 507, 149, 150));   // on the puddle of storageroom2_with_leak.png
 
         // The devices to unplug: room, name, x, y, width, height (the click area on the device).
         // setOutlet(x, y, width, height) adds a click area on the wall outlet it is plugged into.
@@ -300,20 +310,20 @@ public class GameScreen implements Screen {
         computer.setOutlet(868, 296, 42, 26);
         devices.add(computer);
 
-        devices.add(new Device("living", "TV", 905, 267, 70, 125));
-        devices.add(new Device("living", "fan", 510, 315, 60, 80));
+        devices.add(new Device("living", "TV", 966, 283, 87, 152));
+        devices.add(new Device("living", "fan", 670, 376, 70, 116));
 
-        Device kitchenFan = new Device("kitchen", "fan", 203, 180, 90, 300);
-        kitchenFan.setOutlet(146, 205, 48, 40);
+        Device kitchenFan = new Device("kitchen", "fan", 134, 179, 109, 297);
+        kitchenFan.setOutlet(45, 200, 83, 46);
         devices.add(kitchenFan);
 
         // The main doors to lock: room, name, then the click area in the 1920x953 room picture
-        doors.add(MainDoor.fromImage("living", "front door", 380, 294, 575, 585));
-        doors.add(MainDoor.fromImage("kitchen", "back door", 1274, 267, 1476, 530));
+        doors.add(MainDoor.fromImage("living", "front door", 400, 388, 665, 740, 2576f, 1449f));
+        doors.add(MainDoor.fromImage("kitchen", "back door", 1358, 328, 1690, 625, 2048f, 1152f));
 
         // The doors the rain water seeps under (task 6): the same two doors, room, name, then the door in the room picture
-        seepDoors.add(SeepDoor.fromImage("living", "front door", 380, 294, 575, 585));
-        seepDoors.add(SeepDoor.fromImage("kitchen", "back door", 1274, 267, 1476, 530));
+        seepDoors.add(SeepDoor.fromImage("living", "front door", 400, 388, 665, 740, 2576f, 1449f));
+        seepDoors.add(SeepDoor.fromImage("kitchen", "back door", 1358, 328, 1690, 625, 2048f, 1152f));
     }
 
     private void goTo(String roomId) {
@@ -429,6 +439,26 @@ public class GameScreen implements Screen {
             }
         }
         return null;
+    }
+
+    /** The picture of the current room: the one with the puddle while its leak is not stopped (if the room has one). */
+    private com.badlogic.gdx.graphics.Texture roomPicture() {
+        // while a window of the room is still open (the windows task), show the picture with the open window
+        if (current.getOpenWindowTexture(1) != null && windowsActive) {
+            int openMask = 0, bit = 0;   // which of the room's windows are open (first = bit 0, second = bit 1)
+            for (GameWindow w : windows) {
+                if (!w.getRoomId().equals(current.getId())) continue;
+                if (!w.isClosed()) openMask |= (1 << bit);
+                bit++;
+            }
+            if (openMask != 0) return current.getOpenWindowTexture(openMask);
+        }
+        if (current.getLeakTexture() != null && currentTask >= 2) {
+            for (Leak l : leaks) {
+                if (l.getRoomId().equals(current.getId()) && !l.isDone()) return current.getLeakTexture();
+            }
+        }
+        return current.getTexture();
     }
 
     /** A puddle (or the bucket that replaced it) of the current room under the mouse. */
@@ -911,11 +941,11 @@ public class GameScreen implements Screen {
         float b = current.getBrightness();
         game.batch.begin();
         game.batch.setColor(b, b, b, 1f);
-        game.batch.draw(current.getTexture(), 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
+        game.batch.draw(roomPicture(), 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
         if (lightLevel > 0f) {
             game.batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE); // adds light
             game.batch.setColor(b, b, b, LIGHT_BOOST * lightLevel);
-            game.batch.draw(current.getTexture(), 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
+            game.batch.draw(roomPicture(), 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
             game.batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         }
 
@@ -924,7 +954,7 @@ public class GameScreen implements Screen {
             for (Leak l : leaks) {
                 if (!l.getRoomId().equals(current.getId())) continue;
                 if (l.isDone()) leakGame.drawBucketSmall(game.batch, l, b);
-                else leakGame.drawPuddle(game.batch, l, b, time);
+                else if (current.getLeakTexture() == null) leakGame.drawPuddle(game.batch, l, b, time);   // (a room with a leak picture already shows its puddle)
             }
         }
 

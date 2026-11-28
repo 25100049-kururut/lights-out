@@ -14,6 +14,14 @@ public class Room {
     private String leftTarget;   // room reached by clicking the left side of the screen
     private String rightTarget;  // room reached by clicking the right side of the screen
     private Texture texture;
+    private String leakTexturePath;  // optional picture of this room with its puddle (used while the leak is not stopped)
+    private Texture leakTexture;
+    private String openWindowTexturePath;  // optional picture of this room with its window open (while the windows must be closed)
+    private Texture openWindowTexture;
+    // pictures for rooms with more than one window: bit 0 = first window open, bit 1 = second window open
+    // (1 = only the first is open, 2 = only the second, 3 = both)
+    private final String[] openMaskPaths = new String[4];
+    private final Texture[] openMaskTextures = new Texture[4];
 
     public Room(String id, String displayName, String texturePath, float brightness) {
         this.id = id;
@@ -25,10 +33,26 @@ public class Room {
     public void load() {
         texture = new Texture(texturePath);
         texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        if (leakTexturePath != null) {
+            leakTexture = new Texture(leakTexturePath);
+            leakTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        }
+        if (openWindowTexturePath != null) {
+            openWindowTexture = new Texture(openWindowTexturePath);
+            openWindowTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        }
+        for (int i = 0; i < openMaskPaths.length; i++) {
+            if (openMaskPaths[i] == null) continue;
+            openMaskTextures[i] = new Texture(openMaskPaths[i]);
+            openMaskTextures[i].setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        }
     }
 
     public void dispose() {
         if (texture != null) texture.dispose();
+        if (leakTexture != null) leakTexture.dispose();
+        if (openWindowTexture != null) openWindowTexture.dispose();
+        for (Texture t : openMaskTextures) if (t != null) t.dispose();
     }
 
     public void addHotspot(Hotspot h) { hotspots.add(h); }
@@ -44,6 +68,25 @@ public class Room {
     public String getDisplayName() { return displayName; }
     public float getBrightness() { return brightness; }
     public Texture getTexture() { return texture; }
+
+    /** Gives the room a second picture that already has the puddle drawn in it. */
+    public void setLeakTexturePath(String path) { leakTexturePath = path; }
+    public Texture getLeakTexture() { return leakTexture; }
+
+    /** Gives the room a picture with its window open (shown while that window is not closed yet). */
+    public void setOpenWindowTexturePath(String path) { openWindowTexturePath = path; }
+    public Texture getOpenWindowTexture() { return openWindowTexture; }
+
+    /** For a room with two windows: the picture to show when the windows in openMask (1, 2 or 3) are open. */
+    public void setOpenWindowTexturePath(int openMask, String path) { openMaskPaths[openMask] = path; }
+
+    /** The picture for this combination of open windows (falls back to the single open-window picture). */
+    public Texture getOpenWindowTexture(int openMask) {
+        if (openMask >= 0 && openMask < openMaskTextures.length && openMaskTextures[openMask] != null) {
+            return openMaskTextures[openMask];
+        }
+        return openWindowTexture;
+    }
 
     public String getLeftTarget() { return leftTarget; }
     public String getRightTarget() { return rightTarget; }

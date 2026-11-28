@@ -23,6 +23,15 @@ public class MainDoor {
             new Rectangle(x1 * sx, (953f - y2) * sy, (x2 - x1) * sx, (y2 - y1) * sy));
     }
 
+    /** Same, for a room picture of any size (for example the new 2048x1152 backgrounds). */
+    public static MainDoor fromImage(String roomId, String name, float x1, float y1, float x2, float y2,
+                                     float imgW, float imgH) {
+        float sx = Main.WORLD_WIDTH / imgW;
+        float sy = Main.WORLD_HEIGHT / imgH;
+        return new MainDoor(roomId, name,
+            new Rectangle(x1 * sx, (imgH - y2) * sy, (x2 - x1) * sx, (y2 - y1) * sy));
+    }
+
     public boolean contains(float x, float y) { return rect.contains(x, y); }
 
     public String getRoomId() { return roomId; }

@@ -141,6 +141,20 @@ public class GameScreen implements Screen {
     private final Array<SeepDoor> seepDoors = new Array<>();
     private boolean hasCloth = false;      // the cloth from the storage room (task 6)
 
+    // Task 6 scare: when you go to storage room 2 with the cloth, someone stands near the door; a second later
+    // the lightning strikes and the figure is gone.
+    private static final String[] GHOST_FILES = {"JumpscareStanding1.png", "JumpscareStanding2.png"};
+    private static final int[][] GHOST_BOX = {{270, 94, 283, 778}, {141, 62, 508, 853}};   // the part of each picture that has the figure
+    private static final float GHOST_X = 573f, GHOST_FEET_Y = 210f, GHOST_H = 370f;       // standing left of the door (world units)
+    private static final float GHOST_TIME = 1f;                                            // seconds before the lightning
+    private final Texture[] ghostTex = new Texture[GHOST_FILES.length];
+    private final com.badlogic.gdx.graphics.g2d.TextureRegion[] ghostRegion =
+        new com.badlogic.gdx.graphics.g2d.TextureRegion[GHOST_FILES.length];
+    private boolean ghostDone = false;     // the scare already happened
+    private float ghostTimer = -1f;        // seconds since the figure appeared (-1 = not there)
+    private int ghostPick = 0;             // which of the two pictures this time
+    private Lightning scareLightning = null;   // the normal lightning (same flash, crack and thunder), started with the figure
+
     // ---- task 7: store the emergency kit ----
     private final MedkitMinigame medkitGame = new MedkitMinigame();
     private final boolean[] kitFound = new boolean[MedkitMinigame.NAMES.length]; // which materials were collected
@@ -245,7 +259,29 @@ public class GameScreen implements Screen {
         if (startTask >= 5) {
             for (MainDoor d : doors) d.setDone(true);
         }
+        for (int i = 0; i < GHOST_FILES.length; i++) {
+            // the figure is shown in black and white: every pixel becomes its gray value (the see-through parts stay)
+            com.badlogic.gdx.graphics.Pixmap src = new com.badlogic.gdx.graphics.Pixmap(Gdx.files.internal(GHOST_FILES[i]));
+            com.badlogic.gdx.graphics.Pixmap gray = new com.badlogic.gdx.graphics.Pixmap(src.getWidth(), src.getHeight(),
+                com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
+            gray.setBlending(com.badlogic.gdx.graphics.Pixmap.Blending.None);
+            for (int py = 0; py < src.getHeight(); py++) {
+                for (int px = 0; px < src.getWidth(); px++) {
+                    int c = src.getPixel(px, py);   // RGBA
+                    int r = (c >>> 24) & 0xff, g = (c >>> 16) & 0xff, bl = (c >>> 8) & 0xff, a = c & 0xff;
+                    int l = (int) (0.299f * r + 0.587f * g + 0.114f * bl);
+                    gray.drawPixel(px, py, (l << 24) | (l << 16) | (l << 8) | a);
+                }
+            }
+            ghostTex[i] = new Texture(gray);
+            src.dispose();
+            gray.dispose();
+            ghostTex[i].setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            ghostRegion[i] = new com.badlogic.gdx.graphics.g2d.TextureRegion(ghostTex[i],
+                GHOST_BOX[i][0], GHOST_BOX[i][1], GHOST_BOX[i][2], GHOST_BOX[i][3]);
+        }
         if (startTask >= 6) {
+            ghostDone = true;
             hasCloth = true;
             for (SeepDoor d : seepDoors) d.setDone(true);
         }
@@ -265,6 +301,7 @@ public class GameScreen implements Screen {
     private void buildRooms() {
         // Bedroom: the door on the left leads to the living room
         Room bedroom = new Room("bedroom", "Bedroom", "bedroom.png", 0.55f);
+        bedroom.setOpenWindowTexturePath("bedroom_ow_with_firstaid.png");   // shown while its window is still open
         bedroom.addHotspot(new Hotspot(new Rectangle(0, 215, 150, 295), "living"));
         addRoom(bedroom);
 
@@ -275,6 +312,7 @@ public class GameScreen implements Screen {
         living.setOpenWindowTexturePath(1, "livingroom_first_ow_with_leak.png");     // only the left window is open
         living.setOpenWindowTexturePath(2, "livingroom_second_ow_with_leak.png");    // only the right window is open
         living.setOpenWindowTexturePath(3, "livingroom_both_ow_with_leak.png");      // both windows are open
+        living.setLeakUntilTask(3);   // with-leak pictures from the storm until the rain water task (3) is finished
         living.addHotspot(Hotspot.fromImage(2230, 500, 2570, 1300, "bedroom", 2576f, 1449f));
         living.addHotspot(Hotspot.actionFromImage(1390, 725, 1760, 775, "drawer6", 2576f, 1449f));   // the drawer of the little table
         living.setLeftTarget("kitchen");
@@ -286,6 +324,7 @@ public class GameScreen implements Screen {
         Room kitchen = new Room("kitchen", "Kitchen", "kitchen_cw_no_leak.png", 1f);
         kitchen.setLeakTexturePath("kitchen_cw_with_leak.png");        // shown while the puddle is there
         kitchen.setOpenWindowTexturePath("kitchen_ow_with_leak.png");  // shown while the window must be closed
+        kitchen.setLeakUntilTask(3);   // with-leak pictures from the storm until the rain water task (3) is finished
         kitchen.addHotspot(Hotspot.fromImage(372, 360, 482, 705, "storage1", 2048f, 1152f));
         kitchen.addHotspot(Hotspot.actionFromImage(633, 568, 822, 600, "drawer0", 2048f, 1152f));
         kitchen.addHotspot(Hotspot.actionFromImage(845, 568, 1052, 600, "drawer1", 2048f, 1152f));
@@ -465,6 +504,26 @@ public class GameScreen implements Screen {
 
     /** The picture of the current room: the one with the puddle while its leak is not stopped (if the room has one). */
     private com.badlogic.gdx.graphics.Texture roomPicture() {
+        // kitchen and living room: from the storm until the leaks task is finished the pictures always have the leak
+        // (windows open -> open window picture, windows closed -> closed window picture, both with the leak)
+        if (current.getLeakUntilTask() >= 0 && windowsActive) {
+            if (currentTask >= current.getLeakUntilTask()) return current.getTexture();
+            int openMask = 0, bit = 0;
+            for (GameWindow w : windows) {
+                if (!w.getRoomId().equals(current.getId())) continue;
+                if (!w.isClosed()) openMask |= (1 << bit);
+                bit++;
+            }
+            if (openMask != 0 && current.getOpenWindowTexture(openMask) != null) {
+                return current.getOpenWindowTexture(openMask);
+            }
+            // the bucket is placed in this room: the picture without the leak
+            for (Leak l : leaks) {
+                if (l.getRoomId().equals(current.getId()) && l.isDone()) return current.getTexture();
+            }
+            return current.getLeakTexture() != null ? current.getLeakTexture() : current.getTexture();
+        }
+
         // while a window of the room is still open (the windows task), show the picture with the open window
         if (current.getOpenWindowTexture(1) != null && windowsActive) {
             int openMask = 0, bit = 0;   // which of the room's windows are open (first = bit 0, second = bit 1)
@@ -594,7 +653,8 @@ public class GameScreen implements Screen {
 
             dialogue.say("Found it! Come on, turn on...",
                 "The battery is almost dead. It barely lights anything.",
-                "The windows are rattling... I have to close every one!");
+                "The windows just blew open... and the ceiling is leaking too!",
+                "I should close the windows first.");
         } else if (currentTask == 6 && collectKitItem(item)) {
             // a medkit material went into the bag
         } else if (item.isSharpAt(x, y)) {
@@ -674,7 +734,7 @@ public class GameScreen implements Screen {
                     currentTask = Math.max(currentTask, 2);
                     gainChances();
                     dialogue.say("That's all of them. The wind can't get in now.",
-                        "...Wait. What's that dripping sound? There are puddles everywhere!");
+                        "Let's now deal with that leak.");
                 } else {
                     game.audio.play("sfx_ding", 0.7f);
                     dialogue.say("That one's shut. " + (windows.size - closedCount()) + " more to go.");
@@ -889,6 +949,30 @@ public class GameScreen implements Screen {
         } else if (fade > 0f) {
             fade = Math.max(0f, fade - delta * FADE_SPEED);
         }
+        // task 6 scare: you turn around to storage room 2 with the cloth and someone is standing by the door
+        if (scareLightning != null) {
+            scareLightning.update(delta);
+            if (scareLightning.getFlash() > 0f) scareLightning.setEnabled(false);   // it struck once, that is all
+        }
+        if (ghostTimer < 0f) {
+            if (!ghostDone && currentTask == 5 && hasCloth && current.getId().equals("storage2")) {
+                ghostPick = MathUtils.random(GHOST_FILES.length - 1);   // one of the two, by chance
+                ghostTimer = 0f;
+                // the usual lightning (nothing changed in it): its first strike comes after GHOST_TIME seconds
+                scareLightning = new Lightning(game.audio, GHOST_TIME, 1000f, 1000f);
+            }
+        } else if (!current.getId().equals("storage2")) {
+            ghostTimer = -1f;                    // you left before the lightning: it happens next time
+            if (scareLightning != null) scareLightning.setEnabled(false);
+        } else {
+            ghostTimer += delta;
+            if (scareLightning != null && scareLightning.getFlash() > 0f) {
+                ghostTimer = -1f;                // the lightning strikes and the figure is gone
+                ghostDone = true;
+                Gdx.app.log("Scare", "The lightning struck (the usual crack + thunder were played).");
+            }
+        }
+
         boolean busy = fadingOut || fade > 0f;
         boolean drawerOpen = drawers.isOpen();
         boolean windowOpen = minigame.isActive();
@@ -1051,6 +1135,16 @@ public class GameScreen implements Screen {
             }
         }
 
+        // task 6 scare: the figure standing in the doorway of storage room 2
+        if (ghostTimer >= 0f && current.getId().equals("storage2")) {
+            com.badlogic.gdx.graphics.g2d.TextureRegion r = ghostRegion[ghostPick];
+            float h = GHOST_H;
+            float w = h * r.getRegionWidth() / r.getRegionHeight();
+            game.batch.setColor(b * 0.85f, b * 0.85f, b * 0.85f, 1f);
+            game.batch.draw(r, GHOST_X - w / 2f, GHOST_FEET_Y, w, h);
+            game.batch.setColor(Color.WHITE);
+        }
+
         // task 6: the cloth waits in storage room 1 (the doors only get the droplet mark, see drawSeepMarks)
         if (currentTask >= 5 && !hasCloth && current.getId().equals("storage1")) {
             towelGame.drawFloorCloth(game.batch, CLOTH_X, CLOTH_Y, CLOTH_W, b);
@@ -1093,6 +1187,7 @@ public class GameScreen implements Screen {
 
         // lightning flash over the room
         lightning.draw(shapes, FLASH_BRIGHTNESS);
+        if (scareLightning != null) scareLightning.draw(shapes, FLASH_BRIGHTNESS);   // the task 6 scare lightning
         drawBlast();   // the big white flash after the flashlight is found
 
         // the open drawer and the minigames
@@ -1434,6 +1529,7 @@ public class GameScreen implements Screen {
         unplugGame.dispose();
         doorGame.dispose();
         towelGame.dispose();
+        for (Texture t : ghostTex) if (t != null) t.dispose();
         medkitGame.dispose();
         jumpscare.dispose();
         shapes.dispose();

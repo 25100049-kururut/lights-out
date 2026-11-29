@@ -18,6 +18,7 @@ public class Room {
     private Texture leakTexture;
     private String openWindowTexturePath;  // optional picture of this room with its window open (while the windows must be closed)
     private Texture openWindowTexture;
+    private int leakUntilTask = -1;        // storm rooms: show the "with leak" pictures from the storm until this task is done
     // pictures for rooms with more than one window: bit 0 = first window open, bit 1 = second window open
     // (1 = only the first is open, 2 = only the second, 3 = both)
     private final String[] openMaskPaths = new String[4];
@@ -72,6 +73,10 @@ public class Room {
     /** Gives the room a second picture that already has the puddle drawn in it. */
     public void setLeakTexturePath(String path) { leakTexturePath = path; }
     public Texture getLeakTexture() { return leakTexture; }
+
+    /** The room shows the "with leak" pictures (open or closed windows) from the storm until currentTask reaches this. */
+    public void setLeakUntilTask(int task) { leakUntilTask = task; }
+    public int getLeakUntilTask() { return leakUntilTask; }
 
     /** Gives the room a picture with its window open (shown while that window is not closed yet). */
     public void setOpenWindowTexturePath(String path) { openWindowTexturePath = path; }

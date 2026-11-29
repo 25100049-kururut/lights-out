@@ -1159,7 +1159,7 @@ public class GameScreen implements Screen {
      */
     private void updateAudioMood() {
         boolean windowsOpen = windowsActive && closedCount() < windows.size;
-        game.audio.setMood(windowsOpen ? 0.95f : 0.6f, 0f, 0f);
+        game.audio.setMood(windowsOpen ? 1.0f : 0.72f, 0f, 0f);
         float chanceBeat = chances <= LOW_CHANCES ? 1f - (float) chances / (LOW_CHANCES + 1) : 0f;
         float timeBeat = timerDanger > DREAD_START ? 0.2f + 0.8f * dreadLevel() : 0f;   // the less time, the faster it beats
         game.audio.setHeartbeat(Math.max(chanceBeat, timeBeat));

@@ -105,32 +105,44 @@ public class DrawerView {
     private static final float TOP = SHELF_TOP;     // things on the middle shelf: centre y = TOP + half their height
     private static final float BOTTOM = FLOOR_TOP;  // things on the bottom board: centre y = BOTTOM + half their height
 
-    /** Bottom kitchen drawer on the left: the alcohol and the utensils on the shelf, the casserole below. */
+    /**
+     * Bottom kitchen drawer on the left: the alcohol, the utensils and a tupperware on the shelf;
+     * the casserole, a stack of plates and a mug below.
+     */
     private void buildBottomLeftDrawer(Array<Item> list) {
-        list.add(new Item("alcohol", "alcohol.png", false, 400, TOP + 92f, 185, 0));
-        list.add(new Item("utensils", "Utensils.png", false, 640, TOP + 85f, 170, 0));
-        list.add(new Item("casserole", "Caserole.png", false, 520, BOTTOM + 72f, 205, 0));
+        list.add(new Item("alcohol", "alcohol.png", false, 300, TOP + 92f, 185, 0));
+        list.add(new Item("utensils", "Utensils.png", false, 490, TOP + 85f, 170, 0));
+        list.add(new Item("tupperware", "Tupperware.png", false, 720, TOP + 85f, 170, 0));
+        list.add(new Item("casserole", "Caserole.png", false, 330, BOTTOM + 72f, 205, 0));
+        list.add(new Item("plates", "stackedPlates.png", false, 620, BOTTOM + 80f, 190, 0));
+        list.add(new Item("mug", "mug.png", false, 860, BOTTOM + 70f, 150, 0));
     }
 
-    /** Bottom kitchen drawer on the right: a stack of plates and the tupperwares on the shelf, the Mary Kurt frame below. */
+    /**
+     * Bottom kitchen drawer on the right: a stack of plates and the tupperwares on the shelf;
+     * another stack of plates and the Mary Kurt frame below.
+     */
     private void buildBottomRightDrawer(Array<Item> list) {
         list.add(new Item("plates", "stackedPlates.png", false, 380, TOP + 80f, 190, 0));
         list.add(new Item("tupperware", "Tupperware.png", false, 700, TOP + 85f, 170, 0));
-        list.add(new Item("frame_marykurt", "MaryKurt.png", false, 640, BOTTOM + 92f, 250, 0));
+        list.add(new Item("plates", "stackedPlates.png", false, 380, BOTTOM + 80f, 190, 0));
+        list.add(new Item("frame_marykurt", "MaryKurt.png", false, 700, BOTTOM + 92f, 250, 0));
     }
 
-    /** Top kitchen cabinet 1 (left): 2 stacks of plates on the shelf, the mug and the band-aid below. */
+    /** Top kitchen cabinet 1 (left): 2 stacks of plates on the shelf; the mug, a casserole and the band-aid below. */
     private void buildTopCabinetLeft(Array<Item> list) {
         list.add(new Item("plates", "stackedPlates.png", false, 430, TOP + 80f, 190, 0));
         list.add(new Item("plates", "stackedPlates.png", false, 700, TOP + 80f, 190, 0));
-        list.add(new Item("mug", "mug.png", false, 430, BOTTOM + 70f, 150, 0));
-        list.add(new Item("bandaid", "bandaid.png", false, 700, BOTTOM + 84f, 168, -6));
+        list.add(new Item("mug", "mug.png", false, 330, BOTTOM + 70f, 150, 0));
+        list.add(new Item("casserole", "Caserole.png", false, 580, BOTTOM + 72f, 205, 0));
+        list.add(new Item("bandaid", "bandaid.png", false, 830, BOTTOM + 84f, 168, -6));
     }
 
-    /** Top kitchen cabinet 2 (right): the salt and pepper on the shelf, a stack of plates and a mug below. */
+    /** Top kitchen cabinet 2 (right): the salt, pepper and a tupperware on the shelf; a stack of plates and a mug below. */
     private void buildTopCabinetRight(Array<Item> list) {
         list.add(new Item("salt", "Salt.png", false, 470, TOP + 76f, 150, 0));
         list.add(new Item("pepper", "Pepper.png", false, 620, TOP + 76f, 150, 0));
+        list.add(new Item("tupperware", "Tupperware.png", false, 830, TOP + 85f, 170, 0));
         list.add(new Item("plates", "stackedPlates.png", false, 400, BOTTOM + 80f, 190, 0));
         list.add(new Item("mug", "mug.png", false, 700, BOTTOM + 70f, 150, 0));
     }

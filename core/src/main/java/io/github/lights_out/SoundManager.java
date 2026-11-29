@@ -41,7 +41,7 @@ public class SoundManager {
     private static final String[] LOOP_FILES = {
         "storm_loop.ogg", "music_menu_loop.wav", "music_tense_loop.wav"
     };
-    private static final float[] LOOP_MAX = {0.9f, 0.85f, 0.85f};  // loudest each loop can get
+    private static final float[] LOOP_MAX = {1.0f, 0.85f, 0.85f};  // loudest each loop can get
     private static final float FADE_SPEED = 0.5f;                 // how fast volumes glide to their target (per second)
 
     // The background should be ONLY the storm recording. Set this to true to bring the background music back.

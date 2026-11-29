@@ -42,12 +42,6 @@ public class TowelMinigame {
     private static final float GAP_SHOW_TIME = 2.2f;   // how long the skipped spots flash red
     private static final float FINISH_DELAY = 1.8f;    // pause after the door is sealed
 
-    // The water spreading into the house after a mistake
-    private static final float SPREAD_PER_FAIL = 0.08f;  // how much further the puddle reaches after every mistake
-    private static final float MAX_SPREAD = 0.32f;       // the puddle never grows more than this (1.0 = its normal size)
-    private static final float SURGE_TIME = 1.0f;        // how long the "water rushes in" wave lasts
-    private static final int PUDDLE_TOP = 905;           // row of the water picture where the floor starts (below the door)
-
     // Look
     private static final float STRIP_W = 20f;          // thickness of the cloth strip on the gap
     private static final float CLOTH_SIZE = 170f;      // the cloth that follows the mouse
@@ -94,9 +88,6 @@ public class TowelMinigame {
     private boolean statusGood = false;
     private float finishTimer = 0f;
     private float time = 0f;
-    private float spread = 0f;         // how much the puddle has grown right now (moves towards spreadTarget)
-    private float spreadTarget = 0f;   // how much it should have grown after the mistakes so far
-    private float surge = 0f;          // the wave of water after a mistake (counts down from SURGE_TIME to 0)
 
     private int failsPending = 0;
     private int lastFailReason = FAIL_OUTSIDE;
@@ -150,9 +141,6 @@ public class TowelMinigame {
         failsPending = 0;
         finishedEvent = false;
         hasMouse = false;
-        spread = 0f;
-        spreadTarget = 0f;
-        surge = 0f;
     }
 
     public void close() {
@@ -192,8 +180,6 @@ public class TowelMinigame {
         lastFailReason = reason;
         flash = FLASH_TIME;
         shake = 0.4f;
-        spreadTarget = Math.min(MAX_SPREAD, spreadTarget + SPREAD_PER_FAIL);   // the water seeps in further
-        surge = SURGE_TIME;                                                     // and a wave of water rushes in
         if (reason == FAIL_OUTSIDE) say("OFF THE LINE!", false, 1.2f);
         else say("YOU SKIPPED A SPOT!", false, 1.4f);
     }
@@ -258,8 +244,6 @@ public class TowelMinigame {
         if (failCooldown > 0f) failCooldown = Math.max(0f, failCooldown - delta);
         if (gapTimer > 0f) gapTimer = Math.max(0f, gapTimer - delta);
         if (statusTimer > 0f) statusTimer = Math.max(0f, statusTimer - delta);
-        if (surge > 0f) surge = Math.max(0f, surge - delta);
-        spread += (spreadTarget - spread) * Math.min(1f, delta * 3f);   // the puddle spreads out smoothly
 
         if (phase == Phase.FINISH) {
             finishTimer -= delta;
@@ -321,18 +305,6 @@ public class TowelMinigame {
         }
     }
 
-    /**
-     * Draws only the puddle part of the water picture (the floor below the door), stretched out from the bottom edge
-     * of the door. growth 1 = normal size. It spreads mostly towards you (down), a little to the sides.
-     */
-    private void drawPuddle(SpriteBatch batch, float growth, float sx, float sy) {
-        int srcH = water.getHeight() - PUDDLE_TOP;
-        float destH = IMG_H * srcH / water.getHeight();
-        float growX = 1f + (growth - 1f) * 0.35f;
-        batch.draw(water, IMG_X + sx, IMG_Y + sy, IMG_W / 2f, destH, IMG_W, destH, growX, growth, 0f,
-            0, PUDDLE_TOP, water.getWidth(), srcH, false, false);
-    }
-
     /** The cloth on the storage room floor (centre x, y and width). */
     public void drawFloorCloth(SpriteBatch batch, float cx, float cy, float width, float shade) {
         float h = width * clothFloor.getRegionHeight() / clothFloor.getRegionWidth();
@@ -372,22 +344,8 @@ public class TowelMinigame {
         } else {
             batch.setColor(1f, tint, tint, 1f);
             batch.draw(dry, IMG_X + sx, IMG_Y + sy, IMG_W, IMG_H);
-            float waterAlpha = 1f - 0.45f * progress;   // the water slows down as the gap closes
-            batch.setColor(1f, tint, tint, waterAlpha);
+            batch.setColor(1f, tint, tint, 1f - 0.45f * progress);   // the water slows down as the gap closes
             batch.draw(water, IMG_X + sx, IMG_Y + sy, IMG_W, IMG_H);
-
-            // After every mistake the puddle on the floor spreads further into the house
-            float wave = surge / SURGE_TIME;                                  // 1 right after the mistake, then fades to 0
-            float growth = 1f + spread + 0.035f * wave * MathUtils.sin(time * 16f);   // the puddle wobbles while the water rushes in
-            if (growth > 1.002f) {
-                batch.setColor(1f, tint, tint, waterAlpha);
-                drawPuddle(batch, growth, sx, sy);
-            }
-            if (wave > 0.01f) {
-                // a pale wave front running ahead of the water
-                batch.setColor(0.75f, 0.9f, 1f, 0.4f * wave);
-                drawPuddle(batch, growth + 0.08f * wave, sx, sy);
-            }
         }
         batch.setColor(Color.WHITE);
         batch.end();

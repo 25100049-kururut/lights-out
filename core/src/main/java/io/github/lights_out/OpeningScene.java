@@ -56,7 +56,7 @@ public class OpeningScene implements Screen {
 
         // lights still on: just the storm outside, no horror yet
         // lights still on: just the storm outside, no horror yet
-        game.audio.setMood(0.6f, 0f, 0f);
+        game.audio.setMood(0.72f, 0f, 0f);
         game.audio.setMusic(0.3f, 0f);          // soft, wrong-sounding music box
         game.audio.setHorrorEvents(false);
         game.audio.setHeartbeat(0f);
@@ -69,10 +69,10 @@ public class OpeningScene implements Screen {
         if (mode == 1) {                       // the brownout
             game.audio.play("sfx_power_down");
             game.audio.thunder(0.9f);
-            game.audio.setMood(0.6f, 0f, 0f);
+            game.audio.setMood(0.72f, 0f, 0f);
             game.audio.setMusic(0f, 0f);        // the music dies with the lights
         } else if (mode == 2) {                // dark room: the storm gets a little louder
-            game.audio.setMood(0.7f, 0f, 0f);
+            game.audio.setMood(0.8f, 0f, 0f);
             game.audio.setMusic(0f, 0.45f);     // tense horror music creeps in
         }
     }

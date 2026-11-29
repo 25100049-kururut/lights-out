@@ -147,16 +147,26 @@ public class GameScreen implements Screen {
     private int kitWrongIndex = 0;
     private static final Rectangle MEDKIT_AREA = new Rectangle(708, 330, 62, 54); // the medkit next to the bed (bedroom)
     // yellow hint dots for each place to search: room, x, y
-    // (kitchen drawer 1, kitchen drawer 2, bottom kitchen drawer left, bottom kitchen drawer right, top kitchen cabinet, living drawer)
-    private static final String[] BOX_ROOM = {"kitchen", "kitchen", "kitchen", "kitchen", "kitchen", "living"};
-    private static final float[] BOX_MARK_X = {454f, 593f, 459f, 590f, 659f, 783f};
-    private static final float[] BOX_MARK_Y = {388f, 388f, 312f, 312f, 578f, 352f};
+    // (kitchen drawer 1, kitchen drawer 2, bottom kitchen drawer left, bottom kitchen drawer right,
+    //  top kitchen cabinet 1 (left), top kitchen cabinet 2 (right), living drawer)
+    private static final String[] BOX_ROOM = {"kitchen", "kitchen", "kitchen", "kitchen", "kitchen", "kitchen", "living"};
+    private static final float[] BOX_MARK_X = {454f, 593f, 459f, 590f, 579f, 728f, 783f};
+    private static final float[] BOX_MARK_Y = {388f, 388f, 312f, 312f, 578f, 578f, 352f};
 
     // The box of matches lying on the kitchen table: centre x, centre y, width, height, tilt (world units / degrees)
     private static final int MATCH_INDEX = MedkitMinigame.indexOf("matches");
-    private static final float MATCH_X = 900f, MATCH_Y = 283f, MATCH_W = 62f, MATCH_H = 48f, MATCH_ROT = 6f;
+    private static final float MATCH_X = 975f, MATCH_Y = 283f, MATCH_W = 62f, MATCH_H = 48f, MATCH_ROT = 6f;
     private static final float MATCH_SHADE = 0.6f;   // matches the dim light of the room
     private Texture matchTex;
+
+    // The storm blast after the flashlight is found: a big white flash, the lightning crack and a howling wind.
+    // The windows blow open (and the rooms switch to the pictures with the open window and the puddles) while the screen is white.
+    private static final float BLAST_TIME = 1.3f;       // how long the whole blast lasts
+    private static final float BLAST_SWAP = 0.12f;      // when the windows open (the screen is fully white then)
+    private static final float BLAST_THUNDER = 0.45f;   // when the thunder clap follows the flash
+    private float blastT = -1f;                         // seconds since the blast started (-1 = no blast)
+    private boolean blastSwapped = true;
+    private boolean blastThunder = true;
     // What you say when you put a material in the wrong outline
     private static final String[] KIT_WRONG = {
         "That doesn't go there...",
@@ -198,7 +208,6 @@ public class GameScreen implements Screen {
 
     // timers for the sounds that repeat on their own
 
-    private float dripTimer = 1f;       // dripping puddles
     private float crackleTimer = 0.5f;  // wet outlet crackling
 
     public GameScreen(Main game, int startTask) {
@@ -210,10 +219,11 @@ public class GameScreen implements Screen {
 
         // the flashlight is buried in a random drawer (0 or 1)
         drawers = new DrawerView(MathUtils.random(1));
+        drawers.prepareInBackground();   // the item pictures are read in the background, so the first drawer opens without a freeze
 
         buildRooms();
 
-        matchTex = new Texture(Gdx.files.internal("match.png"), true);
+        matchTex = Preload.texture("match.png", true);
         matchTex.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
 
         if (startTask >= 1) {
@@ -266,7 +276,7 @@ public class GameScreen implements Screen {
         living.setOpenWindowTexturePath(2, "livingroom_second_ow_with_leak.png");    // only the right window is open
         living.setOpenWindowTexturePath(3, "livingroom_both_ow_with_leak.png");      // both windows are open
         living.addHotspot(Hotspot.fromImage(2230, 500, 2570, 1300, "bedroom", 2576f, 1449f));
-        living.addHotspot(Hotspot.actionFromImage(1390, 725, 1760, 775, "drawer5", 2576f, 1449f));   // the drawer of the little table
+        living.addHotspot(Hotspot.actionFromImage(1390, 725, 1760, 775, "drawer6", 2576f, 1449f));   // the drawer of the little table
         living.setLeftTarget("kitchen");
         addRoom(living);
 
@@ -281,7 +291,8 @@ public class GameScreen implements Screen {
         kitchen.addHotspot(Hotspot.actionFromImage(845, 568, 1052, 600, "drawer1", 2048f, 1152f));
         kitchen.addHotspot(Hotspot.actionFromImage(638, 600, 832, 706, "drawer2", 2048f, 1152f));    // bottom kitchen drawer (left)
         kitchen.addHotspot(Hotspot.actionFromImage(838, 600, 1050, 706, "drawer3", 2048f, 1152f));   // bottom kitchen drawer (right)
-        kitchen.addHotspot(Hotspot.actionFromImage(820, 160, 1290, 295, "drawer4", 2048f, 1152f));   // the top kitchen cabinet (with the shelf)
+        kitchen.addHotspot(Hotspot.actionFromImage(820, 160, 1033, 295, "drawer4", 2048f, 1152f));   // top kitchen cabinet 1 (left)
+        kitchen.addHotspot(Hotspot.actionFromImage(1038, 160, 1290, 295, "drawer5", 2048f, 1152f));  // top kitchen cabinet 2 (right)
         kitchen.setLeftTarget("living");
         kitchen.setRightTarget("living");
         addRoom(kitchen);
@@ -376,7 +387,7 @@ public class GameScreen implements Screen {
     private void fail(int count, String line) {
         mistakes += count;
         chances = Math.max(0, chances - count);
-        game.audio.mistake(1f - (float) chances / MAX_CHANCES);   // a thud, then the entity whispers
+        game.audio.mistake(1f - (float) chances / MAX_CHANCES);   // a heartbeat: quiet at first, louder with every mistake
 
         if (chances <= 0) {
             startJumpscare();
@@ -501,7 +512,7 @@ public class GameScreen implements Screen {
 
     /** A seeping door of the current room under the mouse, once the rain water task has started. */
     private SeepDoor seepAt(float x, float y) {
-        if (currentTask < 5 || !hasCloth) return null;   // not clickable until the cloth is picked up
+        if (currentTask < 5) return null;
         for (SeepDoor d : seepDoors) {
             if (d.getRoomId().equals(current.getId()) && d.contains(x, y)) return d;
         }
@@ -578,12 +589,8 @@ public class GameScreen implements Screen {
             currentTask = Math.max(currentTask, 1);
             gainChances();
 
-            // the storm blows the windows open: task 2 begins
-            windowsActive = true;
-            for (GameWindow w : windows) {
-                w.setLevel(START_OPEN);
-                w.snap();
-            }
+            // the storm blows the windows open: task 2 begins (a flash of lightning and howling wind hide the switch)
+            startWindowBlast();
 
             dialogue.say("Found it! Come on, turn on...",
                 "The battery is almost dead. It barely lights anything.",
@@ -602,6 +609,57 @@ public class GameScreen implements Screen {
             // harmless items (keys, pills) and the safe parts of sharp things (handles) can be moved with no penalty
             game.audio.play("sfx_clatter", 0.6f, MathUtils.random(0.85f, 1.2f), 0f);
         }
+    }
+
+    /** The lightning strikes, the wind howls: the windows are about to blow open. */
+    private void startWindowBlast() {
+        blastT = 0f;
+        blastSwapped = false;
+        blastThunder = false;
+        game.audio.lightning(1f);      // the crack happens WITH the flash
+        game.audio.play("sfx_howl", 1f);   // the wind starts howling
+    }
+
+    private void updateWindowBlast(float delta) {
+        if (blastT < 0f) return;
+        blastT += delta;
+        if (!blastSwapped && blastT >= BLAST_SWAP) {
+            // the screen is white now: switch to the open windows and the puddles
+            blastSwapped = true;
+            windowsActive = true;
+            for (GameWindow w : windows) {
+                w.setLevel(START_OPEN);
+                w.snap();
+            }
+            game.audio.play("sfx_gust", 0.9f);
+        }
+        if (!blastThunder && blastT >= BLAST_THUNDER) {
+            blastThunder = true;
+            game.audio.thunder(1f);
+        }
+        if (blastT >= BLAST_TIME) blastT = -1f;
+    }
+
+    /** How white the screen is during the blast: 0 to 1 (it flashes, flickers once, then fades). */
+    private float blastFlash() {
+        if (blastT < 0f) return 0f;
+        float t = blastT;
+        if (t < BLAST_SWAP) return t / BLAST_SWAP;                 // very fast rise to full white
+        if (t < 0.20f) return 1f;                                  // fully white (the switch happens here)
+        if (t < 0.30f) return 1f - 0.65f * (t - 0.20f) / 0.10f;    // drops to a flicker
+        if (t < 0.38f) return 0.35f + 0.45f * (t - 0.30f) / 0.08f; // second flash
+        return 0.8f * Math.max(0f, 1f - (t - 0.38f) / (BLAST_TIME - 0.38f));   // slow fade out
+    }
+
+    private void drawBlast() {
+        float f = blastFlash();
+        if (f < 0.01f) return;
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0.93f, 0.96f, 1f, f);
+        shapes.rect(0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
+        shapes.end();
     }
 
     /** The player pressed the CLOSE button in the window minigame. */
@@ -664,6 +722,7 @@ public class GameScreen implements Screen {
 
         time += delta;
         lightning.update(delta);
+        updateWindowBlast(delta);
         updateAudioMood();
         updateTaskSounds(delta);
         viewport.apply();
@@ -683,16 +742,13 @@ public class GameScreen implements Screen {
             lightLevel = Math.min(1f, lightLevel + delta * LIGHT_SPEED);
         }
 
-        // leak minigame sounds: a drop falls, a drop lands in the bucket, a drop is missed
-        if (leakGame.takeSpawns() > 0) {
-            game.audio.play("sfx_drip", 0.5f, MathUtils.random(0.9f, 1.2f), 0f);   // a drop leaves the ceiling
-        }
+        // leak minigame: the ONLY sound is a drop landing in the bucket (no dripping, no splashing)
+        leakGame.takeSpawns();   // (just forget it: a drop leaving the ceiling makes no sound)
         if (leakGame.takeCatches() > 0) {
             game.audio.play("sfx_plink", 0.9f, MathUtils.random(0.9f, 1.3f), 0f);  // a drop lands in the bucket
         }
         int misses = leakGame.takeMisses();
         if (misses > 0) {
-            game.audio.play("sfx_splash");
             fail(misses, SPILL[spillIndex % SPILL.length]);
             spillIndex++;
         }
@@ -948,8 +1004,12 @@ public class GameScreen implements Screen {
                 else unplugGame.open(hoverDevice);
             } else if (hoverSeep != null) {
                 if (hoverSeep.isDone()) dialogue.say("The " + hoverSeep.getName() + " is already sealed.");
-                else if (!hasCloth) dialogue.say("Water is pouring in under the " + hoverSeep.getName() + "!",
-                    "I need something to block the gap... a cloth! Maybe in the storage room.");
+                else if (!hasCloth) {
+                    // the door is locked, but the water still seeps under it: a towel or cloth is needed first
+                    game.audio.play("sfx_click", 0.5f, 0.9f, 0f);
+                    dialogue.say("Water is still seeping in under the " + hoverSeep.getName() + "!",
+                        "I need a towel first. A thick cloth would block the gap... maybe in the storage room.");
+                }
                 else towelGame.open(hoverSeep);
             } else if (hoverCloth) {
                 hasCloth = true;
@@ -1033,6 +1093,7 @@ public class GameScreen implements Screen {
 
         // lightning flash over the room
         lightning.draw(shapes, FLASH_BRIGHTNESS);
+        drawBlast();   // the big white flash after the flashlight is found
 
         // the open drawer and the minigames
         drawers.render(game.batch, game.font);
@@ -1104,28 +1165,8 @@ public class GameScreen implements Screen {
         game.audio.setHeartbeat(Math.max(chanceBeat, timeBeat));
     }
 
-    /** Sounds that repeat by themselves during a task: howling wind, dripping puddles, crackling outlets. */
+    /** Sounds that repeat by themselves during a task: crackling outlets. (No dripping sound in the leak task any more.) */
     private void updateTaskSounds(float delta) {
-
-        // task 3: the puddles drip. Loud in a room with a leak, faint from the other rooms.
-        if (currentTask == 2 && leaksLeft() > 0) {
-            dripTimer -= delta;
-            if (dripTimer <= 0f) {
-                dripTimer = MathUtils.random(0.6f, 1.5f);
-                Leak near = null;
-                for (Leak l : leaks) {
-                    if (!l.isDone() && l.getRoomId().equals(current.getId())) near = l;
-                }
-                float pitch = MathUtils.random(0.9f, 1.15f);
-                if (near != null) {
-                    float pan = MathUtils.clamp(near.getX() / Main.WORLD_WIDTH * 2f - 1f, -1f, 1f);
-                    game.audio.play("sfx_drip", 0.8f, pitch, pan);
-                } else {
-                    game.audio.play("sfx_drip", 0.22f, pitch, 0f);
-                }
-            }
-        }
-
         // task 4: the wet outlet crackles while you try to unplug it
         if (unplugGame.isActive()) {
             crackleTimer -= delta;
@@ -1385,6 +1426,7 @@ public class GameScreen implements Screen {
         for (Room r : rooms.values()) r.dispose();
         drawers.dispose();
         if (matchTex != null) matchTex.dispose();
+        Preload.queueGameAssets();   // load the pictures again in the background, so the next game starts without a freeze
         dialogue.dispose();
         windowFrames.dispose();
         minigame.dispose();

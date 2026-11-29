@@ -19,15 +19,12 @@ import java.util.Map;
 public class SoundManager {
     private static final String[] THUNDER = {"thunder_1.wav", "thunder_2.wav", "thunder_3.wav"};
     private static final String[] LIGHTNING = {"sfx_lightning_1", "sfx_lightning_2", "sfx_lightning_3"};
-    private static final String[] WHISPERS = {
-        "sfx_whisper_1", "sfx_whisper_2", "sfx_whisper_3", "sfx_whisper_4", "sfx_whisper_5"
-    };
     private static final String[] EFFECTS = {
         // general
         "sfx_power_down", "sfx_creak", "sfx_thump", "sfx_heartbeat", "sfx_sting", "sfx_click", "sfx_flashlight",
         "sfx_bell", "sfx_ding", "sfx_lightning_1", "sfx_lightning_2", "sfx_lightning_3",
-        // the entity whispering when you make a mistake
-        "sfx_whisper_1", "sfx_whisper_2", "sfx_whisper_3", "sfx_whisper_4", "sfx_whisper_5",
+        // the heartbeat that plays when you make a mistake: 1, 2 or 3 "thud-thud" beats (cut from your heartbeat recording)
+        "sfx_mistake_heart_1", "sfx_mistake_heart_2", "sfx_mistake_heart_3",
         // task 1: drawers and sharp things
         "sfx_drawer", "sfx_drawer_close", "sfx_clatter", "sfx_ouch", "sfx_cut", "sfx_hurt",
         // task 2: windows
@@ -61,9 +58,6 @@ public class SoundManager {
     private boolean ambienceOn = false;
 
     private int lastThunder = -1;
-
-    private float whisperTimer = -1f;    // counts down to the whisper after a mistake (-1 = none waiting)
-    private float whisperVol = 0.7f;
 
     private float heartIntensity = 0f;   // 0 = no heartbeat, 1 = fast and loud
     private float heartTimer = 0f;
@@ -124,24 +118,20 @@ public class SoundManager {
         target[2] = MathUtils.clamp(tense, 0f, 1f);
     }
 
-    /** Kept so old calls still work. The random creepy noises are gone; false only cancels a waiting whisper. */
-    public void setHorrorEvents(boolean on) {
-        if (!on) whisperTimer = -1f;   // no whisper after the game is over
-    }
+    /** Kept so old calls still work. Nothing is left to turn off (no random noises, no whispers). */
+    public void setHorrorEvents(boolean on) { }
 
     /**
-     * The player made a mistake: a dull thud now, then a creepy whisper a moment later,
-     * as if the entity heard it. danger: 0 (safe) to 1 (almost caught). Whispers get louder with danger.
+     * The player made a mistake: the entity comes closer, and you hear a heartbeat.
+     * danger: 0 (safe) to 1 (almost caught). The first mistakes give a short, quiet "thud-thud";
+     * the more mistakes you make, the louder (and longer) the heartbeat gets.
      */
     public void mistake(float danger) {
-        play("sfx_thump", 0.8f);
-        whisperTimer = MathUtils.random(0.3f, 0.9f);
-        whisperVol = 0.6f + 0.4f * MathUtils.clamp(danger, 0f, 1f);
-    }
-
-    private void whisper(float vol) {
-        Sound s = effects.get(WHISPERS[MathUtils.random(WHISPERS.length - 1)]);
-        if (s != null) s.play(vol * master, MathUtils.random(0.92f, 1.05f), MathUtils.random(-0.8f, 0.8f));   // from a random side
+        float d = MathUtils.clamp(danger, 0f, 1f);
+        int beats = d <= 0.2f ? 1 : (d <= 0.5f ? 2 : 3);   // how many "thud-thud" pairs
+        float vol = 0.12f + 0.88f * d;                      // first mistake (danger 0.1) is about 0.2: quiet
+        Sound s = effects.get("sfx_mistake_heart_" + beats);
+        if (s != null) s.play(vol * master, 1f, 0f);
     }
 
     /** 0 = no heartbeat. Closer to 1 = faster and louder. */
@@ -200,15 +190,6 @@ public class SoundManager {
             if (volume[i] < target[i]) volume[i] = Math.min(target[i], volume[i] + step);
             else volume[i] = Math.max(target[i], volume[i] - step);
             if (loops[i] != null) loops[i].setVolume(volume[i] * LOOP_MAX[i] * master);
-        }
-
-        // the whisper that follows a mistake
-        if (whisperTimer >= 0f) {
-            whisperTimer -= delta;
-            if (whisperTimer < 0f) {
-                whisperTimer = -1f;
-                whisper(whisperVol);
-            }
         }
 
         // heartbeat when the player is in danger

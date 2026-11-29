@@ -78,12 +78,12 @@ public class LeakMinigame {
         pixel = new Texture(pm);
         pm.dispose();
 
-        bucket = new Texture(com.badlogic.gdx.Gdx.files.internal("leak_bucket.png"), true);
+        bucket = Preload.texture("leak_bucket.png", true);
         bucket.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
-        puddle = new Texture(com.badlogic.gdx.Gdx.files.internal("water_puddle.png"), true);
+        puddle = Preload.texture("water_puddle.png", true);
         puddle.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
         for (int i = 0; i < drops.length; i++) {
-            drops[i] = new Texture(com.badlogic.gdx.Gdx.files.internal("water_drop_" + (i + 1) + ".png"), true);
+            drops[i] = Preload.texture("water_drop_" + (i + 1) + ".png", true);
             drops[i].setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
         }
     }

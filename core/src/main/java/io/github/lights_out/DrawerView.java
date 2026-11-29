@@ -1,5 +1,6 @@
 package io.github.lights_out;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
@@ -10,16 +11,16 @@ import com.badlogic.gdx.utils.Array;
 
 /**
  * The screen that shows what is inside a drawer or a cabinet. Items can be dragged, and some are sharp.
- * There are 6 places to search:
+ * There are 7 places to search:
  * 0 and 1 = the two small kitchen drawers (the flashlight is buried in one of them),
  * 2 and 3 = the two bottom kitchen drawers (left and right),
- * 4 = the top kitchen cabinet (it has a shelf in the middle, so it shows two sections),
- * 5 = the drawer in the living room.
- * No item picture is used in two different places (except the plates).
+ * 4 and 5 = the two top kitchen cabinets (left and right),
+ * 6 = the drawer in the living room.
+ * Places 2 to 5 have a shelf (divider) in the middle, so they show two sections.
+ * No item picture is used in two different places (except the plates and the mug).
  */
 public class DrawerView {
-    public static final int BOX_COUNT = 6;
-    public static final int BOX_TOP_CABINET = 4;   // the one with the shelf (divider) in the middle
+    public static final int BOX_COUNT = 7;
 
     private static final float PANEL_X = 190f;
     private static final float PANEL_Y = 150f;
@@ -37,8 +38,10 @@ public class DrawerView {
     private static final float OVERLAP_STEP = 2f;      // how finely we check if something still lies on the flashlight
 
     private static final String[] TITLES = {
-        "Searching the drawer...", "Searching the drawer...", "Searching the drawer...",
-        "Searching the drawer...", "Searching the cabinet...", "Searching the drawer..."
+        "Searching the drawer...", "Searching the drawer...",      // small kitchen drawers
+        "Searching the drawer...", "Searching the drawer...",      // bottom kitchen drawers
+        "Searching the cabinet...", "Searching the cabinet...",    // top kitchen cabinets
+        "Searching the drawer..."                                  // living room drawer
     };
 
     private final Array<Array<Item>> boxes = new Array<>();
@@ -69,8 +72,9 @@ public class DrawerView {
 
         buildBottomLeftDrawer(boxes.get(2));
         buildBottomRightDrawer(boxes.get(3));
-        buildTopCabinet(boxes.get(BOX_TOP_CABINET));
-        buildLivingDrawer(boxes.get(5));
+        buildTopCabinetLeft(boxes.get(4));
+        buildTopCabinetRight(boxes.get(5));
+        buildLivingDrawer(boxes.get(6));
     }
 
     /**
@@ -97,35 +101,69 @@ public class DrawerView {
         list.add(new Item("key", "key_3.png", false, 600, 280, 150, -40));
     }
 
-    /** Bottom kitchen drawer on the left: the alcohol and the whisk. */
+    // Places 2 to 5 have a shelf in the middle. These are the heights (centre) of things standing on it:
+    private static final float TOP = SHELF_TOP;     // things on the middle shelf: centre y = TOP + half their height
+    private static final float BOTTOM = FLOOR_TOP;  // things on the bottom board: centre y = BOTTOM + half their height
+
+    /** Bottom kitchen drawer on the left: the alcohol and the utensils on the shelf, the casserole below. */
     private void buildBottomLeftDrawer(Array<Item> list) {
-        list.add(new Item("whisk", "Whisk.png", false, 700, 360, 270, 0));
-        list.add(new Item("alcohol", "alcohol.png", false, 400, 360, 215, 0));
+        list.add(new Item("alcohol", "alcohol.png", false, 400, TOP + 92f, 185, 0));
+        list.add(new Item("utensils", "Utensils.png", false, 640, TOP + 85f, 170, 0));
+        list.add(new Item("casserole", "Caserole.png", false, 520, BOTTOM + 72f, 205, 0));
     }
 
-    /** Bottom kitchen drawer on the right: only the Mary Kurt picture frame (more things will come later). */
+    /** Bottom kitchen drawer on the right: a stack of plates and the tupperwares on the shelf, the Mary Kurt frame below. */
     private void buildBottomRightDrawer(Array<Item> list) {
-        list.add(new Item("frame_marykurt", "MaryKurt.png", false, 640, 360, 330, 0));
+        list.add(new Item("plates", "stackedPlates.png", false, 380, TOP + 80f, 190, 0));
+        list.add(new Item("tupperware", "Tupperware.png", false, 700, TOP + 85f, 170, 0));
+        list.add(new Item("frame_marykurt", "MaryKurt.png", false, 640, BOTTOM + 92f, 250, 0));
     }
 
-    /**
-     * The top kitchen cabinet has a shelf in the middle (the divider):
-     * the top section holds two stacks of plates, the bottom section one stack of plates, the mug and the band-aids.
-     */
-    private void buildTopCabinet(Array<Item> list) {
-        float onTop = SHELF_TOP + 80f;     // centre height of a plate stack that stands on the shelf
-        float onFloor = FLOOR_TOP + 80f;   // centre height of a plate stack that stands on the bottom board
-        list.add(new Item("plates", "stackedPlates.png", false, 430, onTop, 190, 0));
-        list.add(new Item("plates", "stackedPlates.png", false, 700, onTop, 190, 0));
-        list.add(new Item("plates", "stackedPlates.png", false, 340, onFloor, 190, 0));
-        list.add(new Item("mug", "mug.png", false, 580, FLOOR_TOP + 70f, 150, 0));
-        list.add(new Item("bandaid", "bandaid.png", false, 800, FLOOR_TOP + 84f, 168, -6));
+    /** Top kitchen cabinet 1 (left): 2 stacks of plates on the shelf, the mug and the band-aid below. */
+    private void buildTopCabinetLeft(Array<Item> list) {
+        list.add(new Item("plates", "stackedPlates.png", false, 430, TOP + 80f, 190, 0));
+        list.add(new Item("plates", "stackedPlates.png", false, 700, TOP + 80f, 190, 0));
+        list.add(new Item("mug", "mug.png", false, 430, BOTTOM + 70f, 150, 0));
+        list.add(new Item("bandaid", "bandaid.png", false, 700, BOTTOM + 84f, 168, -6));
+    }
+
+    /** Top kitchen cabinet 2 (right): the salt and pepper on the shelf, a stack of plates and a mug below. */
+    private void buildTopCabinetRight(Array<Item> list) {
+        list.add(new Item("salt", "Salt.png", false, 470, TOP + 76f, 150, 0));
+        list.add(new Item("pepper", "Pepper.png", false, 620, TOP + 76f, 150, 0));
+        list.add(new Item("plates", "stackedPlates.png", false, 400, BOTTOM + 80f, 190, 0));
+        list.add(new Item("mug", "mug.png", false, 700, BOTTOM + 70f, 150, 0));
     }
 
     /** The drawer in the living room: the gauze (bandage) and the John Pork picture frame. */
     private void buildLivingDrawer(Array<Item> list) {
         list.add(new Item("bandage", "bandage.png", false, 420, 350, 200, 0));
         list.add(new Item("frame_johnpork", "John_Pork.png", false, 730, 350, 330, 0));
+    }
+
+    /**
+     * Starts reading the item pictures on a helper thread, so the drawers open without a freeze later.
+     * (Opening a drawer for the first time would otherwise stop the game for a moment while ~30 big pictures are read.)
+     */
+    public void prepareInBackground() {
+        // a plain copy of the items, so the helper thread never touches the lists the main thread uses
+        Array<Item> all = new Array<>();
+        for (int i = 0; i < boxes.size; i++) {
+            Array<Item> list = boxes.get(i);
+            for (int j = 0; j < list.size; j++) all.add(list.get(j));
+        }
+        final Item[] snapshot = all.toArray(Item.class);
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    for (Item it : snapshot) it.prepare();
+                } catch (Exception e) {
+                    Gdx.app.error("DrawerView", "Background loading failed (the items load normally instead): " + e);
+                }
+            }
+        }, "drawer-items");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void ensureLoaded() {
@@ -248,7 +286,7 @@ public class DrawerView {
         batch.draw(pixel, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
 
         // frame and inside
-        if (open == BOX_TOP_CABINET) {
+        if (isShelved(open)) {
             drawCabinetBackground(batch);
         } else {
             batch.setColor(0.22f, 0.15f, 0.10f, 1f);
@@ -282,7 +320,12 @@ public class DrawerView {
         batch.end();
     }
 
-    /** The inside of the top cabinet: pale walls and a shelf board in the middle that splits it into two sections. */
+    /** True for the places that have a shelf (divider) in the middle: the bottom drawers and the top cabinets. */
+    private static boolean isShelved(int box) {
+        return box >= 2 && box <= 5;
+    }
+
+    /** The inside of a cabinet or drawer with a divider: pale walls and a shelf board in the middle that splits it into two sections. */
     private void drawCabinetBackground(SpriteBatch batch) {
         // the pale cabinet frame
         batch.setColor(0.46f, 0.47f, 0.51f, 1f);

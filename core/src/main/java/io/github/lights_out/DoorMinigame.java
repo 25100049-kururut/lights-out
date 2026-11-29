@@ -107,7 +107,7 @@ public class DoorMinigame {
         pm.dispose();
 
         for (int i = 0; i < knob.length; i++) {
-            knob[i] = new Texture(Gdx.files.internal("doorknob_" + (i + 1) + ".png"), true);
+            knob[i] = Preload.texture("doorknob_" + (i + 1) + ".png", true);
             knob[i].setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
         }
     }

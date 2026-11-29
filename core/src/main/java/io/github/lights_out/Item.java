@@ -24,6 +24,7 @@ public class Item {
     private int w, h;
     private float scale;
     private boolean visible = true;
+    private boolean prepared = false;   // the slow part of loading is done (see prepare())
 
     public Item(String name, String file, boolean hazard,
                 float cx, float cy, float longSide, float rotation) {
@@ -36,8 +37,12 @@ public class Item {
         this.rotation = rotation;
     }
 
-    /** Loads the picture, shrinks it, removes stray specks, and crops away the empty space. */
-    public void load() {
+    /**
+     * The slow part of loading: reads the picture, shrinks it, removes stray specks, and crops away the empty space.
+     * It needs no graphics card, so it can run on a helper thread (DrawerView does this in the background).
+     */
+    public synchronized void prepare() {
+        if (prepared) return;
         Pixmap big = new Pixmap(Gdx.files.internal(file));
         float s = Math.min(1f, (float) MAX_PIXELS / Math.max(big.getWidth(), big.getHeight()));
         int sw = Math.max(1, Math.round(big.getWidth() * s));
@@ -71,9 +76,16 @@ public class Item {
         hitMap.drawPixmap(small, 0, 0, minX, minY, w, h);
         small.dispose();
 
+        scale = longSide / Math.max(w, h);
+        prepared = true;
+    }
+
+    /** Makes the item ready to use (the slow part is skipped if prepare() already did it). Call on the main thread. */
+    public synchronized void load() {
+        prepare();
+        if (texture != null) return;
         texture = new Texture(hitMap);
         texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        scale = longSide / Math.max(w, h);
     }
 
     /** Erases tiny pieces that are not connected to the main shape (stray dots and lines). */

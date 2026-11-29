@@ -20,12 +20,14 @@ public class Main extends Game {
         font = new BitmapFont();
         audio = new SoundManager();
         audio.startAmbience();
+        Preload.queueGameAssets();   // the big room pictures load in the background, so the game does not freeze later
         setScreen(new MainMenuScreen(this));
     }
 
     @Override
     public void render() {
         super.render();   // draws the current screen
+        Preload.update(); // sends one background-loaded picture to the graphics card (never more than one per frame)
         if (Gdx.input.isKeyJustPressed(Input.Keys.M)) audio.toggleMute();   // M = mute / unmute
         audio.update(Gdx.graphics.getDeltaTime());
     }

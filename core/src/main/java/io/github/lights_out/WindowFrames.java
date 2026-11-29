@@ -22,7 +22,7 @@ public class WindowFrames {
 
     public WindowFrames() {
         for (int i = 0; i < FRAMES; i++) {
-            tex[i] = new Texture(Gdx.files.internal("window_" + i + ".png"), true); // true = smooth when shrunk
+            tex[i] = Preload.texture("window_" + i + ".png", true); // true = smooth when shrunk
             tex[i].setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
         }
     }

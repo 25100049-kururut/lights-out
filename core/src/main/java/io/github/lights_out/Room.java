@@ -31,19 +31,19 @@ public class Room {
     }
 
     public void load() {
-        texture = new Texture(texturePath);
+        texture = Preload.texture(texturePath, false);
         texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         if (leakTexturePath != null) {
-            leakTexture = new Texture(leakTexturePath);
+            leakTexture = Preload.texture(leakTexturePath, false);
             leakTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         }
         if (openWindowTexturePath != null) {
-            openWindowTexture = new Texture(openWindowTexturePath);
+            openWindowTexture = Preload.texture(openWindowTexturePath, false);
             openWindowTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         }
         for (int i = 0; i < openMaskPaths.length; i++) {
             if (openMaskPaths[i] == null) continue;
-            openMaskTextures[i] = new Texture(openMaskPaths[i]);
+            openMaskTextures[i] = Preload.texture(openMaskPaths[i], false);
             openMaskTextures[i].setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         }
     }

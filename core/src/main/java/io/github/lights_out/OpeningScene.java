@@ -28,7 +28,11 @@ public class OpeningScene implements Screen {
 
     private final Main game;
     private final FitViewport viewport = new FitViewport(Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
+    // colored bedroom: the lights are still on
     private final Texture bedroom = new Texture("bedroom.png");
+    // gray bedroom: after the black screen (the same picture and brightness the game starts with)
+    private final Texture bedroomDark = new Texture("bedroom_cw_with_firstaid.png");
+    private static final float DARK_ROOM_BRIGHTNESS = 0.55f;   // same as the bedroom in GameScreen
     private final ShapeRenderer shapes = new ShapeRenderer();
     private final GlyphLayout layout = new GlyphLayout();
 
@@ -52,6 +56,7 @@ public class OpeningScene implements Screen {
 
     public OpeningScene(Main game) {
         this.game = game;
+        bedroomDark.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         lightning = new Lightning(game.audio, 3f, 6f, 14f);
 
         // lights still on: just the storm outside, no horror yet
@@ -105,10 +110,12 @@ public class OpeningScene implements Screen {
         shapes.setProjectionMatrix(viewport.getCamera().combined);
 
         // background brightness depends on the mode (lower = darker)
-        float b = line.mode == 0 ? 1f : (line.mode == 1 ? 0f : 0.3f);
+        // lights on: colored picture. After the black screen: the gray picture, already dark like in the game.
+        float b = line.mode == 0 ? 1f : (line.mode == 1 ? 0f : DARK_ROOM_BRIGHTNESS);
+        Texture background = line.mode == 2 ? bedroomDark : bedroom;
         game.batch.begin();
         game.batch.setColor(b, b, b, 1f);
-        game.batch.draw(bedroom, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
+        game.batch.draw(background, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
         game.batch.setColor(Color.WHITE);
         game.batch.end();
 
@@ -165,6 +172,7 @@ public class OpeningScene implements Screen {
     @Override
     public void dispose() {
         bedroom.dispose();
+        bedroomDark.dispose();
         shapes.dispose();
     }
 }

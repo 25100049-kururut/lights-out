@@ -13,16 +13,28 @@ import com.badlogic.gdx.utils.Array;
 /** Pull the plug out of the outlet at the right speed (like the card swipe task). */
 public class UnplugMinigame {
     // Layout (world units)
-    private static final float OUTLET_CX = 310f;      // middle of the outlet
-    private static final float OUTLET_Y = 175f;       // bottom of the outlet
-    private static final float OUTLET_H = 430f;       // height of the outlet
-    private static final float SOCKET_X = 0.572f;     // where the socket is on the outlet picture (share of its width)
-    private static final float SOCKET_Y = 0.607f;     // ... and share of its height from the top
-    private static final float PLUG_W = 300f;         // drawn width of the plug
+    private static final float OUTLET_LEFT = 240f;     // left side of the outlet
+    private static final float OUTLET_Y = 110f;        // bottom of the outlet
+    private static final float OUTLET_H = 500f;        // height of the outlet
+
+    // 1) The plug is IN: plug_in.png (outlet + plug + cord in one picture).
+    //    Sizes and positions are shares of the outlet's height.
+    private static final float PLUGIN_W_FRAC = 0.7010f;     // width of plug_in.png
+    private static final float PLATE_W_FRAC = 0.2303f;      // width of the outlet part of the picture
+    private static final float PLUG_LEFT_FRAC = 0.1130f;    // left edge of the plugged plug, from the left of the outlet
+    private static final float PLUG_BOTTOM_FRAC = 0.6192f;  // bottom edge of the plugged plug, from the top of the outlet
+    private static final float PLUG_H_FRAC = 0.3889f;       // height of the plug and cord
+    private static final float GRAB_W = 175f;               // the part you can click (plug head and body, not the cord)
+    private static final float GRAB_TOP_SHARE = 0.58f;      // ... and how far down from the top of the plug it goes
+    private static final float SOCKET_CX_FRAC = 0.1436f;    // the upper socket, where the plug is (for the sparks)
+    private static final float SOCKET_CY_FRAC = 0.3377f;
+
+    // 2) The plug is GRABBED: outlet_cut.png (empty outlet) + plug_cut.png (plug with prongs)
+    private static final float PLUG_W = 350f;         // drawn width of plug_cut.png
     private static final float PLUG_ASPECT = 0.5816f; // height / width of plug_cut.png
-    private static final float TIP_FROM_TOP = 0.255f; // where the prongs are on the plug picture (share of its height from the top)
+    private static final float TIP_FROM_TOP = 0.255f; // where the prongs are on plug_cut.png (share of its height from the top)
     private static final float PULL_DISTANCE = 560f;  // how far the plug must be pulled
-    private static final float RAIL_Y = 190f;         // where the rail under the plug is
+    private static final float RAIL_Y = 235f;         // where the rail under the plug is
 
     // Timing: the pull must take between MIN_TIME and MAX_TIME seconds
     private static final float MIN_TIME = 0.45f;      // faster than this = too fast
@@ -43,7 +55,8 @@ public class UnplugMinigame {
     private final Texture plug;
     private final GlyphLayout layout = new GlyphLayout();
     private final Array<Spark> sparks = new Array<>();
-    private final float outletW, plugH, socketX, socketY;
+    private final Texture plugIn;
+    private final float plugInW, plateW, plugH, plugY, socketX, sparkX, sparkY;
 
     private Device target;
     private boolean active = false;
@@ -76,11 +89,16 @@ public class UnplugMinigame {
         outlet.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
         plug = new Texture(Gdx.files.internal("plug_cut.png"), true);
         plug.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+        plugIn = new Texture(Gdx.files.internal("plug_in.png"), true);
+        plugIn.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
 
-        outletW = OUTLET_H * outlet.getWidth() / outlet.getHeight();
-        plugH = PLUG_W * PLUG_ASPECT;
-        socketX = OUTLET_CX + (SOCKET_X - 0.5f) * outletW;
-        socketY = OUTLET_Y + (1f - SOCKET_Y) * OUTLET_H;
+        plugInW = OUTLET_H * PLUGIN_W_FRAC;
+        plateW = OUTLET_H * PLATE_W_FRAC;                               // the empty outlet is stretched to the same width, so nothing jumps
+        plugH = OUTLET_H * PLUG_H_FRAC;                                 // the plugged plug (for the click area)
+        plugY = OUTLET_Y + OUTLET_H * (1f - PLUG_BOTTOM_FRAC);          // bottom of the plugged plug
+        sparkX = OUTLET_LEFT + OUTLET_H * SOCKET_CX_FRAC;               // the upper socket
+        sparkY = OUTLET_Y + OUTLET_H * (1f - SOCKET_CY_FRAC);
+        socketX = sparkX;                                               // the prongs start here; the pull is measured from here
     }
 
     public void open(Device device) {
@@ -118,9 +136,9 @@ public class UnplugMinigame {
     /** True if the mouse is on the plug (so it can be grabbed). */
     public boolean isOverPlug(float x, float y) {
         if (!active || finishing || returning) return false;
-        float tipX = socketX + progress;
-        float bottom = socketY - (1f - TIP_FROM_TOP) * plugH;
-        return x >= tipX && x <= tipX + PLUG_W && y >= bottom && y <= bottom + plugH;
+        float left = OUTLET_LEFT + OUTLET_H * PLUG_LEFT_FRAC + progress;
+        float bottom = plugY + plugH * (1f - GRAB_TOP_SHARE);
+        return x >= left - 10f && x <= left + GRAB_W && y >= bottom && y <= plugY + plugH;
     }
 
     /** How many times the player failed since the last time this was asked. */
@@ -159,7 +177,7 @@ public class UnplugMinigame {
         for (int i = 0; i < 18; i++) {
             float ang = MathUtils.random(360f);
             float speed = MathUtils.random(80f, 280f);
-            spark(socketX, socketY, MathUtils.cosDeg(ang) * speed, MathUtils.sinDeg(ang) * speed,
+            spark(sparkX, sparkY, MathUtils.cosDeg(ang) * speed, MathUtils.sinDeg(ang) * speed,
                 MathUtils.random(0.25f, 0.55f));
         }
 
@@ -204,7 +222,7 @@ public class UnplugMinigame {
 
         // the wet outlet crackles a little
         if (MathUtils.random() < 0.08f) {
-            spark(socketX + MathUtils.random(-14f, 14f), socketY + MathUtils.random(-26f, 26f),
+            spark(sparkX + MathUtils.random(-14f, 14f), sparkY + MathUtils.random(-26f, 26f),
                 MathUtils.random(-25f, 25f), MathUtils.random(10f, 50f), 0.25f);
         }
 
@@ -259,25 +277,34 @@ public class UnplugMinigame {
         batch.setColor(0f, 0f, 0f, 0.9f);
         batch.draw(pixel, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
 
-        // the outlet
+        // Plugged in: one picture (plug_in.png). As soon as the plug is grabbed (or still moving back): the separated pictures.
         batch.setColor(Color.WHITE);
-        batch.draw(outlet, OUTLET_CX - outletW / 2f, OUTLET_Y, outletW, OUTLET_H);
+        boolean separated = grabbed || progress > 0f || returning || finishing;
+        if (!separated) {
+            batch.draw(plugIn, OUTLET_LEFT, OUTLET_Y, plugInW, OUTLET_H);
+        } else {
+            batch.draw(outlet, OUTLET_LEFT, OUTLET_Y, plateW, OUTLET_H);
+        }
 
-        // the rail under the plug: how far to pull
+        // the rail under the plug: how far to pull (it starts at the right edge of the outlet)
+        float railStart = OUTLET_LEFT + plateW + 8f;
         float endX = socketX + PULL_DISTANCE;
+        float filled = MathUtils.clamp(socketX + progress - railStart, 0f, endX - railStart);
         batch.setColor(0.22f, 0.22f, 0.27f, 1f);
-        batch.draw(pixel, socketX, RAIL_Y - 3f, PULL_DISTANCE, 6f);
+        batch.draw(pixel, railStart, RAIL_Y - 3f, endX - railStart, 6f);
         batch.setColor(0.35f, 0.8f, 0.5f, 1f);
-        batch.draw(pixel, socketX, RAIL_Y - 3f, progress, 6f);
+        batch.draw(pixel, railStart, RAIL_Y - 3f, filled, 6f);
         batch.setColor(0.6f, 0.6f, 0.65f, 1f);
-        batch.draw(pixel, socketX - 2f, RAIL_Y - 10f, 4f, 20f);
+        batch.draw(pixel, railStart - 2f, RAIL_Y - 10f, 4f, 20f);
         batch.setColor(0.3f, 0.95f, 0.45f, 1f);
         batch.draw(pixel, endX - 2f, RAIL_Y - 12f, 4f, 24f);
 
-        // the plug (its prongs are at the left, the tip sits in the socket)
-        float tipX = socketX + progress;
-        batch.setColor(Color.WHITE);
-        batch.draw(plug, tipX, socketY - (1f - TIP_FROM_TOP) * plugH, PLUG_W, plugH);
+        // the plug (its prongs are at the left, the tip starts in the socket and slides out)
+        if (separated) {
+            float plugDrawH = PLUG_W * PLUG_ASPECT;
+            batch.setColor(Color.WHITE);
+            batch.draw(plug, socketX + progress, sparkY - (1f - TIP_FROM_TOP) * plugDrawH, PLUG_W, plugDrawH);
+        }
 
         // sparks
         for (Spark s : sparks) {
@@ -315,7 +342,7 @@ public class UnplugMinigame {
 
         font.getData().setScale(1.1f);
         font.setColor(0.55f, 0.55f, 0.6f, 1f);
-        font.draw(batch, "PULL  >>>", socketX, RAIL_Y - 22f);
+        font.draw(batch, "PULL  >>>", railStart, RAIL_Y - 22f);
 
         font.getData().setScale(1f);
         font.setColor(Color.WHITE);
@@ -326,5 +353,6 @@ public class UnplugMinigame {
         pixel.dispose();
         outlet.dispose();
         plug.dispose();
+        plugIn.dispose();
     }
 }

@@ -300,7 +300,7 @@ public class GameScreen implements Screen {
 
     private void buildRooms() {
         // Bedroom: the door on the left leads to the living room
-        Room bedroom = new Room("bedroom", "Bedroom", "bedroom.png", 0.55f);
+        Room bedroom = new Room("bedroom", "Bedroom", "bedroom_cw_with_firstaid.png", 0.55f);   // gray picture (after the lights went out), window closed
         bedroom.setOpenWindowTexturePath("bedroom_ow_with_firstaid.png");   // shown while its window is still open
         bedroom.addHotspot(new Hotspot(new Rectangle(0, 215, 150, 295), "living"));
         addRoom(bedroom);

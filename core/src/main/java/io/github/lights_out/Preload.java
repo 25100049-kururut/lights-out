@@ -51,7 +51,8 @@ public final class Preload {
     /** Every big picture the game screen needs right at the start. Call once at the start of the program. */
     public static void queueGameAssets() {
         // the rooms
-        queue("bedroom.png", false);
+        queue("bedroom_cw_with_firstaid.png", false);
+        queue("bedroom_ow_with_firstaid.png", false);
         queue("kitchen_cw_no_leak.png", false);
         queue("kitchen_cw_with_leak.png", false);
         queue("kitchen_ow_with_leak.png", false);

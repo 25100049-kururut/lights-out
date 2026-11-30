@@ -151,6 +151,10 @@ public class GameScreen implements Screen {
     private static final int[][] GHOST_BOX = {{270, 94, 283, 778}, {141, 62, 508, 853}};   // the part of each picture that has the figure
     private static final float GHOST_X = 573f, GHOST_FEET_Y = 210f, GHOST_H = 370f;       // standing left of the door (world units)
     private static final float GHOST_TIME = 1f;                                            // seconds before the lightning
+    private static final float GHOST_SHAKE = 6f;                                           // how much the figure shakes (world units)
+    private static final float GHOST_NOISE_START = 0.16f;                                  // white noise strength when it pops out (0 to 1)
+    private static final float GHOST_NOISE = 0.09f;                                         // ... and for the rest of the time
+    private Texture[] noiseTex = null;                                                     // the white noise pictures (made when first needed)
     private final Texture[] ghostTex = new Texture[GHOST_FILES.length];
     private final com.badlogic.gdx.graphics.g2d.TextureRegion[] ghostRegion =
         new com.badlogic.gdx.graphics.g2d.TextureRegion[GHOST_FILES.length];
@@ -1183,8 +1187,17 @@ public class GameScreen implements Screen {
             com.badlogic.gdx.graphics.g2d.TextureRegion r = ghostRegion[ghostPick];
             float h = GHOST_H;
             float w = h * r.getRegionWidth() / r.getRegionHeight();
-            game.batch.setColor(b * 0.85f, b * 0.85f, b * 0.85f, 1f);
-            game.batch.draw(r, GHOST_X - w / 2f, GHOST_FEET_Y, w, h);
+
+            // it shakes: violently when it pops out, then it keeps trembling
+            float shake = ghostTimer < 0.3f ? GHOST_SHAKE * 1.6f : GHOST_SHAKE;
+            float gx = GHOST_X - w / 2f + MathUtils.random(-shake, shake);
+            float gy = GHOST_FEET_Y + MathUtils.random(-shake, shake) * 0.5f;
+            // in the first moment it flickers (on, off, on...) like a bad connection
+            boolean visibleNow = !(ghostTimer < 0.25f && ((int) (ghostTimer / 0.04f)) % 3 == 1);
+            if (visibleNow) {
+                game.batch.setColor(b * 0.85f, b * 0.85f, b * 0.85f, 1f);
+                game.batch.draw(r, gx, gy, w, h);
+            }
             game.batch.setColor(Color.WHITE);
         }
 
@@ -1229,6 +1242,9 @@ public class GameScreen implements Screen {
 
         // the fewer chances you have, the redder and darker the screen edges get
         drawVignette();
+
+        // white noise (TV static) over the screen while the figure is there
+        drawGhostNoise();
 
         // lightning flash over the room
         lightning.draw(shapes, FLASH_BRIGHTNESS);
@@ -1416,6 +1432,44 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
+    /**
+     * White noise (TV static) over the whole screen while the figure stands in storage room 2.
+     * It is strongest when the figure pops out, and it flickers all the time.
+     */
+    private void drawGhostNoise() {
+        if (ghostTimer < 0f || !current.getId().equals("storage2")) return;
+
+        if (noiseTex == null) {   // small pictures full of random grey dots, stretched over the screen (so the dots are big)
+            noiseTex = new Texture[6];
+            for (int i = 0; i < noiseTex.length; i++) {
+                com.badlogic.gdx.graphics.Pixmap pm = new com.badlogic.gdx.graphics.Pixmap(192, 108, com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
+                for (int y = 0; y < 108; y++) {
+                    for (int x = 0; x < 192; x++) {
+                        float g = MathUtils.random();
+                        pm.setColor(g, g, g, 1f);
+                        pm.drawPixel(x, y);
+                    }
+                }
+                noiseTex[i] = new Texture(pm);
+                noiseTex[i].setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+                pm.dispose();
+            }
+        }
+
+        float strength = ghostTimer < 0.4f ? GHOST_NOISE_START : GHOST_NOISE;
+        float alpha = MathUtils.clamp(strength * MathUtils.random(0.8f, 1.15f), 0f, 1f);
+        Texture n = noiseTex[MathUtils.random(noiseTex.length - 1)];
+
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        game.batch.begin();
+        game.batch.setColor(1f, 1f, 1f, alpha);
+        game.batch.draw(n, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT, 0, 0, n.getWidth(), n.getHeight(),
+            MathUtils.randomBoolean(), MathUtils.randomBoolean());
+        game.batch.setColor(Color.WHITE);
+        game.batch.end();
+    }
+
     /** Dark red edges that grow stronger as the chances run out. */
     private void drawVignette() {
         float strength = (1f - (float) chances / MAX_CHANCES) * 0.55f;
@@ -1586,6 +1640,7 @@ public class GameScreen implements Screen {
         for (Room r : rooms.values()) r.dispose();
         drawers.dispose();
         if (matchTex != null) matchTex.dispose();
+        if (noiseTex != null) for (Texture n : noiseTex) n.dispose();
         game.audio.setHeartbeat(0f);               // no heartbeat left over in the menu
         game.audio.setTimerHeartbeat(0f, 0f);
         Preload.queueGameAssets();   // load the pictures again in the background, so the next game starts without a freeze

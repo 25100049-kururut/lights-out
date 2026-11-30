@@ -19,10 +19,15 @@ public class OpeningScene implements Screen {
     private static class Line {
         final String speaker, text;
         final int mode;
+        final String voice;   // a sound that is spoken when the line starts (null = none)
         Line(String speaker, String text, int mode) {
+            this(speaker, text, mode, null);
+        }
+        Line(String speaker, String text, int mode, String voice) {
             this.speaker = speaker;
             this.text = text;
             this.mode = mode;
+            this.voice = voice;
         }
     }
 
@@ -37,9 +42,9 @@ public class OpeningScene implements Screen {
     private final GlyphLayout layout = new GlyphLayout();
 
     private final Line[] lines = {
-        new Line("Radio", "...Typhoon signal number 3 has been raised over Central Visayas...", 0),
+        new Line("Radio", "...Typhoon signal number 3 has been raised over Central Visayas...", 0, "sfx_typhoon_signal"),
         new Line("You", "Just one more match, then I'll eat.", 0),
-        new Line("Radio", "...prepare emergency kits and keep a flashlight within reach...", 0),
+        new Line("Radio", "...prepare emergency kits and keep a flashlight within reach...", 0, "sfx_emergency_kits"),
         new Line("You", "Ugh, it's raining again.", 0),
         new Line("You", "Last enemy. I'm so close to winning...", 0),
         new Line("", "The lights go out.", 1),
@@ -51,6 +56,8 @@ public class OpeningScene implements Screen {
     private final Lightning lightning;   // flashes (with their sound) while the storm rages
 
     private int index = 0;
+    private boolean firstVoicePlayed = false;   // the voice of the very first line starts a moment after the scene fades in
+    private float firstVoiceDelay = 0f;     // no delay: the voice starts together with the text
     private float charTimer = 0f;
     private final float charsPerSecond = 40f;
 
@@ -71,7 +78,11 @@ public class OpeningScene implements Screen {
     /** Called when a new line starts: the sound follows the mood of the scene. */
     private void onLineChanged() {
         int mode = lines[index].mode;
+        game.audio.stopVoice();                // clicking "continue" cuts off a voice that is still talking
+        firstVoicePlayed = true;               // (the first line is already over)
+        if (lines[index].voice != null) game.audio.playVoice(lines[index].voice, 1f);   // the radio talks
         if (mode == 1) {                       // the brownout
+            game.audio.stopVoice();            // the radio cuts out with the power
             game.audio.play("sfx_power_down");
             game.audio.thunder(0.9f);
             game.audio.setMood(0.72f, 0f, 0f);
@@ -84,6 +95,15 @@ public class OpeningScene implements Screen {
 
     @Override
     public void render(float delta) {
+        // the radio voice of the first line starts a moment after the scene fades in
+        if (!firstVoicePlayed) {
+            firstVoiceDelay -= delta;
+            if (firstVoiceDelay <= 0f) {
+                firstVoicePlayed = true;
+                if (lines[0].voice != null) game.audio.playVoice(lines[0].voice, 1f);
+            }
+        }
+
         Line line = lines[index];
         charTimer += delta;
         int visible = Math.min(line.text.length(), (int) (charTimer * charsPerSecond));
@@ -166,6 +186,7 @@ public class OpeningScene implements Screen {
 
     @Override
     public void hide() {
+        game.audio.stopVoice();   // the radio never talks on into the game
         dispose();
     }
 

@@ -27,6 +27,8 @@ public class SoundManager {
         "sfx_play_thunder", "sfx_storage_scare",
         // the wrong-answer buzzer (medkit task) and the water splash while wiping the door with the cloth
         "sfx_wrong", "sfx_wipe",
+        // the radio voice in the opening scene
+        "sfx_typhoon_signal", "sfx_emergency_kits",
         // the heartbeat that plays when you make a mistake: 1, 2 or 3 "thud-thud" beats (cut from your heartbeat recording)
         "sfx_mistake_heart_1", "sfx_mistake_heart_2", "sfx_mistake_heart_3",
         // task 1: drawers and sharp things
@@ -62,6 +64,9 @@ public class SoundManager {
     private boolean ambienceOn = false;
 
     private int lastThunder = -1;
+
+    private Sound voiceSound = null;   // the voice line that is talking right now (the radio)
+    private long voiceId = -1;
 
     private float heartIntensity = 0f;   // 0 = no heartbeat, 1 = fast and loud
     private float heartTimer = 0f;
@@ -181,6 +186,23 @@ public class SoundManager {
     public void play(String name, float vol) {
         Sound s = effects.get(name);
         if (s != null) s.play(vol * master);
+    }
+
+    /** Plays a voice line (the radio). A voice that is still talking is stopped first, so two voices never overlap. */
+    public void playVoice(String name, float vol) {
+        stopVoice();
+        Sound s = effects.get(name);
+        if (s != null) {
+            voiceSound = s;
+            voiceId = s.play(vol * master);
+        }
+    }
+
+    /** Stops the voice that is talking right now (if there is one). */
+    public void stopVoice() {
+        if (voiceSound != null && voiceId != -1) voiceSound.stop(voiceId);
+        voiceSound = null;
+        voiceId = -1;
     }
 
     /** Same, with a pitch (1 = normal, 0.5 to 2) and a pan (-1 = left, 0 = middle, 1 = right). */

@@ -7,7 +7,7 @@ import com.badlogic.gdx.utils.Array;
 public class Room {
     private final String id;
     private final String displayName;
-    private final String texturePath;
+    private String texturePath;
     private final float brightness;
     private final Array<Hotspot> hotspots = new Array<>();
 
@@ -47,6 +47,15 @@ public class Room {
             openMaskTextures[i] = Preload.texture(openMaskPaths[i], false);
             openMaskTextures[i].setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         }
+    }
+
+    /** Swaps the picture of this room for another one (for example the bedroom without the first aid kit). */
+    public void changeTexture(String path) {
+        Texture old = texture;
+        texturePath = path;
+        texture = Preload.texture(path, false);
+        texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        if (old != null) old.dispose();
     }
 
     public void dispose() {

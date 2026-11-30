@@ -42,6 +42,8 @@ public class Jumpscare {
     private boolean active = false;
     private boolean soundPlayed = false;
     private float t = 0f;
+    private Texture picture = null;      // another picture for this jumpscare (null = the normal one)
+    private float pictureFocus = 0.5f;   // for that picture: which part stays in the middle of the screen (0 = top, 1 = bottom)
 
     public Jumpscare() {
         String file = "jumpscare.png";
@@ -85,9 +87,20 @@ public class Jumpscare {
     }
 
     public void start() {
+        picture = null;
         active = true;
         soundPlayed = false;
         t = 0f;
+    }
+
+    /**
+     * A jumpscare with another picture, for example a tall photo. The picture fills the width of the screen and
+     * the part at focusY (0 = top, 1 = bottom) stays in the middle. The picture is not disposed here.
+     */
+    public void start(Texture pic, float focusY) {
+        start();
+        picture = pic;
+        pictureFocus = focusY;
     }
 
     public boolean isActive() { return active; }
@@ -117,33 +130,37 @@ public class Jumpscare {
             // the slam: the face starts too big and snaps to its size in a split second, then keeps creeping closer
             float pop = 1f - MathUtils.clamp(s / POP_TIME, 0f, 1f);
             pop = pop * pop;
-            float scaleW = Main.WORLD_WIDTH / image.getWidth();
-            float scaleH = Main.WORLD_HEIGHT / image.getHeight();
-            float base = COVER_SCREEN ? Math.max(scaleW, scaleH) : Math.min(scaleW, scaleH);
+            Texture img = picture != null ? picture : image;
+            boolean cover = picture != null || COVER_SCREEN;   // a special picture always fills the screen width
+            float focus = picture != null ? pictureFocus : 0.5f;
+            float scaleW = Main.WORLD_WIDTH / img.getWidth();
+            float scaleH = Main.WORLD_HEIGHT / img.getHeight();
+            float base = cover ? (picture != null ? scaleW : Math.max(scaleW, scaleH)) : Math.min(scaleW, scaleH);
             float scale = base * (1f + ZOOM * progress + POP_SIZE * pop);
-            float imgW = image.getWidth() * scale;
-            float imgH = image.getHeight() * scale;
+            float imgW = img.getWidth() * scale;
+            float imgH = img.getHeight() * scale;
 
             // violent shake and tilt (extra violent in the first moment)
             float shake = SHAKE * (1f - 0.65f * progress) * (1f + 0.8f * pop);
             float cx = Main.WORLD_WIDTH / 2f + MathUtils.random(-shake, shake);
             float cy = Main.WORLD_HEIGHT / 2f + MathUtils.random(-shake, shake);
             float tilt = MathUtils.random(-TILT, TILT) * (1f - 0.5f * progress);
+            float originY = imgH * (1f - focus);   // the part at "focus" stays at the middle of the screen
             float x = cx - imgW / 2f;
-            float y = cy - imgH / 2f;
-            int iw = image.getWidth();
-            int ih = image.getHeight();
+            float y = cy - originY;
+            int iw = img.getWidth();
+            int ih = img.getHeight();
 
             // a red copy and a blue copy of the face, pushed apart (the glitchy colour split)
             float split = SPLIT * (0.5f + MathUtils.random()) * (1f - 0.5f * progress);
             batch.setColor(1f, 0.15f, 0.15f, 0.35f);
-            batch.draw(image, x - split, y, imgW / 2f, imgH / 2f, imgW, imgH, 1f, 1f, tilt, 0, 0, iw, ih, false, false);
+            batch.draw(img, x - split, y, imgW / 2f, originY, imgW, imgH, 1f, 1f, tilt, 0, 0, iw, ih, false, false);
             batch.setColor(0.15f, 1f, 1f, 0.35f);
-            batch.draw(image, x + split, y, imgW / 2f, imgH / 2f, imgW, imgH, 1f, 1f, tilt, 0, 0, iw, ih, false, false);
+            batch.draw(img, x + split, y, imgW / 2f, originY, imgW, imgH, 1f, 1f, tilt, 0, 0, iw, ih, false, false);
 
             // the face itself
             batch.setColor(Color.WHITE);
-            batch.draw(image, x, y, imgW / 2f, imgH / 2f, imgW, imgH, 1f, 1f, tilt, 0, 0, iw, ih, false, false);
+            batch.draw(img, x, y, imgW / 2f, originY, imgW, imgH, 1f, 1f, tilt, 0, 0, iw, ih, false, false);
 
             // white noise (TV static) over everything: strong at the start, a bit weaker later, always flickering
             float noiseAlpha = (NOISE_START + (NOISE_END - NOISE_START) * progress) * MathUtils.random(0.75f, 1.15f);

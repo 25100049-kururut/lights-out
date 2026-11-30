@@ -53,6 +53,7 @@ public final class Preload {
         // the rooms
         queue("bedroom_cw_with_firstaid.png", false);
         queue("bedroom_ow_with_firstaid.png", false);
+        queue("bedroom_cw_no_firstaid.png", false);   // the bedroom after the first aid kit is packed (task 7)
         queue("kitchen_cw_no_leak.png", false);
         queue("kitchen_cw_with_leak.png", false);
         queue("kitchen_ow_with_leak.png", false);

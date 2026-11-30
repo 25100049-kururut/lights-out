@@ -49,7 +49,7 @@ public class GameScreen implements Screen {
     };
     private static final String[] OBJECTIVE_INFO = {
         "in the Kitchen drawers", "every window in the house", "use the buckets", "before the power surges",
-        "the living room and the kitchen", "coming in under the door", "and some supplies", "before time runs out"
+        "the living room and the kitchen", "coming in under the door", "and some supplies", "storage room 1, through the kitchen"
     };
 
     // What you say when you grab something sharp
@@ -220,6 +220,12 @@ public class GameScreen implements Screen {
     private int spillIndex = 0;
     private int plugIndex = 0;
     private int doorIndex = 0;
+    private final HeadsMinigame headsGame = new HeadsMinigame();   // task 8: survive in the dark, click the faces away
+    private boolean darkStarted = false;     // task 8: the lights went out in storage room 1
+    private boolean survived = false;        // task 8: the minute is over and you made it
+    private float survivedTimer = 0f;
+    private boolean victory = false;         // the end screen is the "you survived" one
+    private static final float SURVIVED_WAIT = 8f;   // seconds between "you made it" and the end screen
     private boolean hasKey = false;    // task 5: the key for the main doors (key_2 from a kitchen drawer)
     private int towelIndex = 0;
 
@@ -302,6 +308,7 @@ public class GameScreen implements Screen {
 
         if (startTask >= 7) {
             for (int i = 0; i < kitFound.length; i++) kitFound[i] = true;
+            rooms.get("bedroom").changeTexture("bedroom_cw_no_firstaid.png");   // the first aid kit is packed and gone
         }
     }
 
@@ -487,8 +494,22 @@ public class GameScreen implements Screen {
         }
     }
 
+    /** Task 8: you walk into storage room 1 and the lights go out. */
+    private void startDark() {
+        darkStarted = true;
+        headsGame.start();
+        dialogue.say("It's pitch black in here... I can't see anything.",
+            "Something is coming. Click the faces to make them go away!");
+    }
+
     private void startJumpscare(String title, String text) {
+        startJumpscare(title, text, null, 0.5f);
+    }
+
+    /** A jumpscare with its own picture (the faces of task 8). pic = null: the normal one. */
+    private void startJumpscare(String title, String text, Texture pic, float focusY) {
         drawers.close();
+        headsGame.stop();
         minigame.close();
         leakGame.close();
         unplugGame.close();
@@ -504,7 +525,9 @@ public class GameScreen implements Screen {
         gameOverTimer = 0f;
         gameOverTitle = title;
         gameOverText = text;
-        jumpscare.start();
+        victory = false;
+        if (pic != null) jumpscare.start(pic, focusY);
+        else jumpscare.start();
     }
 
     /** A window of the current room under the mouse. wantClosed: look for closed or open ones. */
@@ -606,9 +629,9 @@ public class GameScreen implements Screen {
         return n;
     }
 
-    /** The medkit in the bedroom (next to the bed), once task 7 has started. */
+    /** The medkit in the bedroom (next to the bed) while task 7 is going (after it is packed, the picture has no kit any more). */
     private boolean medkitAt(float x, float y) {
-        return currentTask >= 6 && current.getId().equals("bedroom") && MEDKIT_AREA.contains(x, y);
+        return currentTask == 6 && current.getId().equals("bedroom") && MEDKIT_AREA.contains(x, y);
     }
 
     private void openMedkit() {
@@ -830,6 +853,7 @@ public class GameScreen implements Screen {
         leakGame.update(delta, mouse.x);
         unplugGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
         medkitGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
+        headsGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched());
 
         doorGame.update(delta, Gdx.input.justTouched());
         towelGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
@@ -973,7 +997,37 @@ public class GameScreen implements Screen {
             game.audio.play("sfx_shut");
             currentTask = Math.max(currentTask, 7);
             gainChances();
+            rooms.get("bedroom").changeTexture("bedroom_cw_no_firstaid.png");   // the first aid kit is gone from the picture
             dialogue.say("The kit is packed and ready.", "Now I need to get to the storage room, quick!");
+        }
+
+        // task 8: the faces in the dark
+        if (headsGame.takeBanished() > 0) {
+            game.audio.play("sfx_wipe", 0.7f, MathUtils.random(0.7f, 0.9f), 0f);   // a face goes away
+        }
+        if (headsGame.takeSpawns() > 0) {
+            game.audio.play("sfx_creak", 0.5f, MathUtils.random(0.55f, 0.8f), MathUtils.random(-0.6f, 0.6f));   // something moves in the dark
+        }
+        int headScare = headsGame.takeScare();
+        if (headScare >= 0) {   // a face was not clicked in time
+            startJumpscare("YOU WERE TOO SLOW", "It reached you in the dark.",
+                headsGame.getScareTexture(headScare), HeadsMinigame.SCARE_FOCUS[headScare]);
+        }
+        if (headsGame.takeFinished()) {   // the minute is over
+            survived = true;
+            survivedTimer = 0f;
+            game.audio.setHorrorEvents(false);
+            dialogue.say("...They're gone.", "It's quiet. The storm is finally dying down.", "I made it through the night.");
+        }
+        if (survived && !gameOver) {
+            survivedTimer += delta;
+            if (survivedTimer >= SURVIVED_WAIT) {   // the end screen
+                gameOver = true;
+                gameOverTimer = 0f;
+                victory = true;
+                gameOverTitle = "YOU SURVIVED THE NIGHT";
+                gameOverText = "The doors held, the storm passed, and the faces are gone.";
+            }
         }
 
         // fade between rooms
@@ -982,6 +1036,7 @@ public class GameScreen implements Screen {
             if (fade >= 1f) {
                 fade = 1f;
                 current = rooms.get(pendingRoom);
+                if (currentTask == 7 && !darkStarted && current.getId().equals("storage1")) startDark();
                 fadingOut = false;
                 leftReveal = 0f;
                 rightReveal = 0f;
@@ -1022,8 +1077,9 @@ public class GameScreen implements Screen {
         boolean doorOpen = doorGame.isActive();
         boolean towelOpen = towelGame.isActive();
         boolean medkitOpen = medkitGame.isActive();
+        boolean headsOpen = headsGame.isActive();
         boolean roomActive = !busy && !drawerOpen && !windowOpen && !leakOpen && !unplugOpen && !doorOpen
-            && !towelOpen && !medkitOpen;
+            && !towelOpen && !medkitOpen && !headsOpen && !survived;
 
         boolean inside = mouse.x >= 0 && mouse.x <= Main.WORLD_WIDTH
             && mouse.y >= 0 && mouse.y <= Main.WORLD_HEIGHT;
@@ -1061,6 +1117,7 @@ public class GameScreen implements Screen {
             (hs != null || openWindow != null || overPuddle || overPlugged || overUnlocked || overLeft || overRight
                 || overSeep || hoverCloth || hoverMatch || towelOpen
                 || hoverMedkit || (medkitOpen && medkitGame.isOverPiece(mouse.x, mouse.y))
+                || (headsOpen && headsGame.isOverHead(mouse.x, mouse.y))
                 || hoverItem != null || drawers.isDragging() || overButton || overPlug)
                 ? Cursor.SystemCursor.Hand
                 : Cursor.SystemCursor.Arrow);
@@ -1069,7 +1126,7 @@ public class GameScreen implements Screen {
         if (windowOpen && !busy) {
             boolean pressed = Gdx.input.justTouched() && overButton;
             if (pressed || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) onWindowPress();
-        } else if (leakOpen || unplugOpen || doorOpen || towelOpen || medkitOpen) {
+        } else if (leakOpen || unplugOpen || doorOpen || towelOpen || medkitOpen || headsOpen) {
             // the minigames read the mouse and keys by themselves; here we only add the door rattle sound
             if (doorOpen && (Gdx.input.justTouched() || Gdx.input.isKeyJustPressed(Input.Keys.SPACE))) {
                 game.audio.play("sfx_rattle", 0.5f, MathUtils.random(0.8f, 1.25f), 0f);
@@ -1227,7 +1284,8 @@ public class GameScreen implements Screen {
         }
 
         // edge shadows (and faint light) on the sides that lead somewhere
-        if (!drawerOpen && !windowOpen && !leakOpen && !unplugOpen && !doorOpen && !towelOpen && !medkitOpen) {
+        if (!drawerOpen && !windowOpen && !leakOpen && !unplugOpen && !doorOpen && !towelOpen && !medkitOpen
+            && !headsOpen && !survived) {
             if (current.getLeftTarget() != null) drawEdgeShade(true, leftReveal);
             if (current.getRightTarget() != null) drawEdgeShade(false, rightReveal);
         }
@@ -1259,6 +1317,7 @@ public class GameScreen implements Screen {
         doorGame.render(game.batch, game.font);
         towelGame.render(game.batch, game.font);
         medkitGame.render(game.batch, game.font);
+        headsGame.render(game.batch);   // task 8: the pitch black dark with the faces in it
 
         // running out of time: darker, redder and pulsing (on top of everything)
         drawTimerDread(delta);
@@ -1274,7 +1333,9 @@ public class GameScreen implements Screen {
         float indent = withArrow - layout.width;
 
         game.font.setColor(Color.WHITE);
-        game.font.draw(game.batch, "> " + OBJECTIVE[currentTask], 30, 690);
+        String objectiveText = survived ? "You survived"
+            : (headsGame.isActive() ? "Survive the dark" : OBJECTIVE[currentTask]);
+        game.font.draw(game.batch, "> " + objectiveText, 30, 690);
 
         String info;
         if (currentTask == 1) info = "Windows closed: " + closedCount() + " of " + windows.size;
@@ -1289,6 +1350,8 @@ public class GameScreen implements Screen {
             : (medkitGame.placedCount() > 0
             ? "Packed: " + medkitGame.placedCount() + " of " + MedkitMinigame.NAMES.length
             : "bring them to the medkit in the bedroom");
+        else if (currentTask == 7) info = survived ? "the storm is over"
+            : (darkStarted ? "click the faces before they reach you" : OBJECTIVE_INFO[currentTask]);
         else info = OBJECTIVE_INFO[currentTask];
         game.font.getData().setScale(1.2f);
         game.font.setColor(0.85f, 0.85f, 0.85f, 1f);
@@ -1331,6 +1394,11 @@ public class GameScreen implements Screen {
             beatInterval = 1.6f;
             beatVolume = 0.2f;
         }
+        // task 8: a heartbeat in the dark: slow, and fast once the faces come faster
+        if (headsGame.isActive() && !survived) {
+            beatInterval = headsGame.isFast() ? 0.7f : 1.3f;
+            beatVolume = headsGame.isFast() ? 0.9f : 0.3f;
+        }
         game.audio.setTimerHeartbeat(beatInterval, beatVolume);
     }
 
@@ -1365,12 +1433,14 @@ public class GameScreen implements Screen {
         ScreenUtils.clear(0, 0, 0, 1);
         game.batch.setProjectionMatrix(viewport.getCamera().combined);
         game.batch.begin();
-        game.batch.setColor(0.12f, 0.12f, 0.12f, 1f);
+        float dim = victory ? 0.3f : 0.12f;
+        game.batch.setColor(dim, dim, dim, 1f);
         game.batch.draw(current.getTexture(), 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
         game.batch.setColor(Color.WHITE);
 
         game.font.getData().setScale(4f);
-        game.font.setColor(0.85f, 0.05f, 0.05f, 1f);
+        if (victory) game.font.setColor(0.55f, 0.95f, 0.6f, 1f);
+        else game.font.setColor(0.85f, 0.05f, 0.05f, 1f);
         layout.setText(game.font, gameOverTitle);
         game.font.draw(game.batch, gameOverTitle, (Main.WORLD_WIDTH - layout.width) / 2f, 430f);
 
@@ -1382,9 +1452,9 @@ public class GameScreen implements Screen {
         if (gameOverTimer > 1f) {
             game.font.getData().setScale(1.5f);
             game.font.setColor(0.7f, 0.7f, 0.7f, 1f);
-            layout.setText(game.font, "Click to try again   |   ESC = menu");
-            game.font.draw(game.batch, "Click to try again   |   ESC = menu",
-                (Main.WORLD_WIDTH - layout.width) / 2f, 290f);
+            String again = victory ? "Click to play again   |   ESC = menu" : "Click to try again   |   ESC = menu";
+            layout.setText(game.font, again);
+            game.font.draw(game.batch, again, (Main.WORLD_WIDTH - layout.width) / 2f, 290f);
         }
 
         game.font.getData().setScale(1f);
@@ -1653,6 +1723,7 @@ public class GameScreen implements Screen {
         towelGame.dispose();
         for (Texture t : ghostTex) if (t != null) t.dispose();
         medkitGame.dispose();
+        headsGame.dispose();
         jumpscare.dispose();
         shapes.dispose();
     }

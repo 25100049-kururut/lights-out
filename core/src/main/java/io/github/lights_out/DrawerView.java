@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Array;
 
 /**
@@ -35,6 +36,8 @@ public class DrawerView {
     private static final float DARK_FLASHLIGHT = 0.6f; // the small kitchen drawers: lower = darker = harder to find things
     private static final float DARK_OTHER = 0.9f;      // the other places are easier to see
     private static final float HURT_TIME = 0.4f;       // how long the red flash lasts
+    private static final float JOLT_TIME = 0.3f;       // how long the little jolt lasts (a wrong item in the medkit task)
+    private static final float JOLT_SIZE = 12f;        // how far the item jumps around during the jolt
     private static final float OVERLAP_STEP = 2f;      // how finely we check if something still lies on the flashlight
 
     private static final String[] TITLES = {
@@ -54,6 +57,8 @@ public class DrawerView {
     private Item dragged = null; // the item being dragged right now
     private float grabDX, grabDY;
     private float hurtTimer = 0f;
+    private float joltTimer = 0f;
+    private Item joltItem = null;      // the wrong item that is jolting right now
     private boolean flashlightBuried = true;   // true while any item still lies on top of the flashlight
 
     /** flashlightDrawer: 0 or 1, the kitchen drawer the flashlight is buried in. */
@@ -242,8 +247,15 @@ public class DrawerView {
     /** Call when the player gets hurt: flashes the screen red. */
     public void hurt() { hurtTimer = HURT_TIME; }
 
+    /** A little jolt: only this item jumps for a moment (used when a wrong item is picked in the medkit task). */
+    public void jolt(Item item) {
+        joltItem = item;
+        joltTimer = JOLT_TIME;
+    }
+
     public void update(float delta) {
         if (hurtTimer > 0f) hurtTimer = Math.max(0f, hurtTimer - delta);
+        if (joltTimer > 0f) joltTimer = Math.max(0f, joltTimer - delta);
     }
 
     public boolean insidePanel(float x, float y) {
@@ -297,6 +309,7 @@ public class DrawerView {
         batch.setColor(0f, 0f, 0f, 0.82f);
         batch.draw(pixel, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
 
+
         // frame and inside
         if (isShelved(open)) {
             drawCabinetBackground(batch);
@@ -309,7 +322,23 @@ public class DrawerView {
 
         // items
         float shade = darkness();
-        for (Item it : current()) it.draw(batch, shade);
+        for (Item it : current()) {
+            if (it == joltItem && joltTimer > 0f) {
+                // the wrong item jolts: it jumps around a little (and settles down again). Nothing else moves.
+                float k = joltTimer / JOLT_TIME;
+                float jx = MathUtils.random(-1f, 1f) * JOLT_SIZE * k;
+                float jy = MathUtils.random(-1f, 1f) * JOLT_SIZE * k;
+                Matrix4 tm = batch.getTransformMatrix();
+                tm.translate(jx, jy, 0f);
+                batch.setTransformMatrix(tm);
+                it.draw(batch, shade);
+                tm = batch.getTransformMatrix();
+                tm.translate(-jx, -jy, 0f);
+                batch.setTransformMatrix(tm);
+            } else {
+                it.draw(batch, shade);
+            }
+        }
 
         // red flash when hurt
         if (hurtTimer > 0f) {

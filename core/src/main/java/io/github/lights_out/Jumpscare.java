@@ -8,22 +8,36 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 
-/** The jumpscare: black screen, then the face slams in, shakes, comes closer, and fades out. */
+/**
+ * The jumpscare: a split second of black, then the face SLAMS onto the screen together with the scream.
+ * It shakes violently, flickers white, has a red/blue colour split, and a layer of white noise (TV static)
+ * over everything. Then it quickly fades to black.
+ */
 public class Jumpscare {
     private static final String[] IMAGE_FILES = {"jumpscare_1.png", "jumpscare.png"}; // the first one that exists is used
 
-    private static final float PRE_DELAY = 0.7f; // black screen before the scare (the sound builds up here, then the hit)
-    private static final float SCARE_TIME = 1.9f;  // how long the face stays on screen
-    private static final float FADE_TIME = 0.6f;   // fade to black at the end
-    private static final float FLASH_TIME = 0.12f; // white flash at the start
-    private static final float SHAKE = 16f;        // how hard the face shakes
-    private static final float ZOOM = 0.3f;        // how much closer the face comes (0.3 = 30% bigger)
+    private static final float PRE_DELAY = 0.08f;   // a split second of black, then the slam (the scream starts at the same moment)
+    private static final float SCARE_TIME = 1.7f;   // how long the face stays on screen
+    private static final float FADE_TIME = 0.4f;    // quick fade to black at the end
+    private static final float POP_TIME = 0.10f;    // how fast the face slams in
+    private static final float POP_SIZE = 0.8f;     // the face starts 80% bigger and snaps back to normal size
+    private static final float SHAKE = 30f;         // how hard the face shakes (it calms down a little over time)
+    private static final float ZOOM = 0.35f;        // how much closer the face comes (0.35 = 35% bigger)
+    private static final float TILT = 1.5f;         // how many degrees the picture jitters left and right
+    private static final float SPLIT = 6f;          // how far the red and blue copies of the face are pushed apart
+    private static final float NOISE_START = 0.28f; // how strong the white noise is at the start (0 to 1)
+    private static final float NOISE_END = 0.10f;   // ... and at the end
     private static final boolean COVER_SCREEN = false; // false = the whole picture fits on screen
     // true = the picture fills the screen (the edges get cut off)
 
+    private static final int NOISE_FRAMES = 8;      // different noise pictures, shown in random order
+    private static final int NOISE_W = 192;
+    private static final int NOISE_H = 108;
+
     private final Texture image;
     private final Texture pixel;
-    private Sound sound = null;      // optional scream (jumpscare.ogg / .wav / .mp3 in assets)
+    private final Texture[] noise = new Texture[NOISE_FRAMES];
+    private Sound sound = null;      // the scream (jumpscare.ogg / .wav / .mp3 in assets)
 
     private boolean active = false;
     private boolean soundPlayed = false;
@@ -46,6 +60,21 @@ public class Jumpscare {
         pixel = new Texture(pm);
         pm.dispose();
 
+        // the white noise: small pictures full of random grey dots, stretched over the screen (so the dots are big and blocky)
+        for (int i = 0; i < NOISE_FRAMES; i++) {
+            Pixmap np = new Pixmap(NOISE_W, NOISE_H, Pixmap.Format.RGBA8888);
+            for (int y = 0; y < NOISE_H; y++) {
+                for (int x = 0; x < NOISE_W; x++) {
+                    float g = MathUtils.random();
+                    np.setColor(g, g, g, 1f);
+                    np.drawPixel(x, y);
+                }
+            }
+            noise[i] = new Texture(np);
+            noise[i].setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            np.dispose();
+        }
+
         String[] names = {"jumpscare.ogg", "jumpscare.wav", "jumpscare.mp3"};
         for (String n : names) {
             if (Gdx.files.internal(n).exists()) {
@@ -66,7 +95,7 @@ public class Jumpscare {
     public void update(float delta) {
         if (!active) return;
         t += delta;
-        if (!soundPlayed) {   // the sound starts at once: first the rising dread, then the scream on the hit
+        if (!soundPlayed && t >= PRE_DELAY) {   // the scream hits at the same moment as the picture
             soundPlayed = true;
             if (sound != null) sound.play(1f);
         }
@@ -85,28 +114,59 @@ public class Jumpscare {
         if (s >= 0f) {
             float progress = MathUtils.clamp(s / SCARE_TIME, 0f, 1f);
 
-            // the picture fits the screen (or fills it), then slowly comes closer
+            // the slam: the face starts too big and snaps to its size in a split second, then keeps creeping closer
+            float pop = 1f - MathUtils.clamp(s / POP_TIME, 0f, 1f);
+            pop = pop * pop;
             float scaleW = Main.WORLD_WIDTH / image.getWidth();
             float scaleH = Main.WORLD_HEIGHT / image.getHeight();
             float base = COVER_SCREEN ? Math.max(scaleW, scaleH) : Math.min(scaleW, scaleH);
-            float scale = base * (1f + ZOOM * progress);
+            float scale = base * (1f + ZOOM * progress + POP_SIZE * pop);
             float imgW = image.getWidth() * scale;
             float imgH = image.getHeight() * scale;
 
-            float shake = SHAKE * (1f - 0.6f * progress);
-            float sx = MathUtils.random(-shake, shake);
-            float sy = MathUtils.random(-shake, shake);
+            // violent shake and tilt (extra violent in the first moment)
+            float shake = SHAKE * (1f - 0.65f * progress) * (1f + 0.8f * pop);
+            float cx = Main.WORLD_WIDTH / 2f + MathUtils.random(-shake, shake);
+            float cy = Main.WORLD_HEIGHT / 2f + MathUtils.random(-shake, shake);
+            float tilt = MathUtils.random(-TILT, TILT) * (1f - 0.5f * progress);
+            float x = cx - imgW / 2f;
+            float y = cy - imgH / 2f;
+            int iw = image.getWidth();
+            int ih = image.getHeight();
 
+            // a red copy and a blue copy of the face, pushed apart (the glitchy colour split)
+            float split = SPLIT * (0.5f + MathUtils.random()) * (1f - 0.5f * progress);
+            batch.setColor(1f, 0.15f, 0.15f, 0.35f);
+            batch.draw(image, x - split, y, imgW / 2f, imgH / 2f, imgW, imgH, 1f, 1f, tilt, 0, 0, iw, ih, false, false);
+            batch.setColor(0.15f, 1f, 1f, 0.35f);
+            batch.draw(image, x + split, y, imgW / 2f, imgH / 2f, imgW, imgH, 1f, 1f, tilt, 0, 0, iw, ih, false, false);
+
+            // the face itself
             batch.setColor(Color.WHITE);
-            batch.draw(image, (Main.WORLD_WIDTH - imgW) / 2f + sx, (Main.WORLD_HEIGHT - imgH) / 2f + sy, imgW, imgH);
+            batch.draw(image, x, y, imgW / 2f, imgH / 2f, imgW, imgH, 1f, 1f, tilt, 0, 0, iw, ih, false, false);
 
-            // white flash at the start
-            if (s < FLASH_TIME) {
-                batch.setColor(1f, 1f, 1f, 1f - s / FLASH_TIME);
+            // white noise (TV static) over everything: strong at the start, a bit weaker later, always flickering
+            float noiseAlpha = (NOISE_START + (NOISE_END - NOISE_START) * progress) * MathUtils.random(0.75f, 1.15f);
+            Texture n = noise[MathUtils.random(NOISE_FRAMES - 1)];
+            batch.setColor(1f, 1f, 1f, MathUtils.clamp(noiseAlpha, 0f, 1f));
+            batch.draw(n, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT, 0, 0, n.getWidth(), n.getHeight(),
+                MathUtils.randomBoolean(), MathUtils.randomBoolean());
+
+            // a few bright glitch lines flashing across the screen
+            if (MathUtils.random() < 0.3f) {
+                for (int i = 0; i < 2; i++) {
+                    batch.setColor(1f, 1f, 1f, MathUtils.random(0.04f, 0.12f));
+                    batch.draw(pixel, 0, MathUtils.random(Main.WORLD_HEIGHT), Main.WORLD_WIDTH, MathUtils.random(3f, 28f));
+                }
+            }
+
+            // white strobe flashes in the first moments: on, off, on, off...
+            if (s < 0.20f && ((int) (s / 0.045f)) % 2 == 0) {
+                batch.setColor(1f, 1f, 1f, 0.45f * (1f - s / 0.20f));
                 batch.draw(pixel, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
             }
 
-            // fade to black at the end
+            // quick fade to black at the end
             if (s > SCARE_TIME) {
                 batch.setColor(0f, 0f, 0f, MathUtils.clamp((s - SCARE_TIME) / FADE_TIME, 0f, 1f));
                 batch.draw(pixel, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
@@ -120,6 +180,7 @@ public class Jumpscare {
     public void dispose() {
         image.dispose();
         pixel.dispose();
+        for (Texture n : noise) if (n != null) n.dispose();
         if (sound != null) sound.dispose();
     }
 }

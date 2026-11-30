@@ -640,6 +640,14 @@ public class GameScreen implements Screen {
 
     /** The player grabbed an item inside a drawer. */
     private void onGrab(Item item, float x, float y) {
+        // medkit task: clicking something that is NOT part of the medkit (knife, plates, tupperware...) = wrong answer
+        boolean wrongKitItem = currentTask == 6 && !item.getName().equals("flashlight")
+            && !MedkitMinigame.isMaterial(item.getName());
+        if (wrongKitItem) {
+            drawers.jolt(item);
+            game.audio.play("sfx_wrong", 0.8f);
+        }
+
         if (item.getName().equals("flashlight")) {
             drawers.takeFlashlight();
             drawers.close();
@@ -665,7 +673,7 @@ public class GameScreen implements Screen {
             game.audio.play("sfx_hurt", 0.6f);
             fail(1, OUCH[ouchIndex % OUCH.length]);
             ouchIndex++;
-        } else {
+        } else if (!wrongKitItem) {
             // harmless items (keys, pills) and the safe parts of sharp things (handles) can be moved with no penalty
             game.audio.play("sfx_clatter", 0.6f, MathUtils.random(0.85f, 1.2f), 0f);
         }
@@ -751,6 +759,7 @@ public class GameScreen implements Screen {
 
     @Override
     public void render(float delta) {
+        game.muteKeyEnabled = !doorGame.isActive();   // M (mute) is also one of the letters of the door minigame: do not mute then
         // ESC closes the minigame or the drawer first, otherwise goes back to the menu
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             if (medkitGame.isActive()) {
@@ -886,6 +895,9 @@ public class GameScreen implements Screen {
         }
 
         // the cloth slipped off the line or skipped a spot: the fail effect
+        if (towelGame.takeWipe()) {   // wiping the gap with the cloth: the water splash
+            game.audio.play("sfx_wipe", 0.8f, MathUtils.random(0.92f, 1.12f), 0f);
+        }
         int towelFails = towelGame.takeFails();
         if (towelFails > 0) {
             game.audio.play("sfx_splash", 0.8f);
@@ -958,6 +970,7 @@ public class GameScreen implements Screen {
             if (!ghostDone && currentTask == 5 && hasCloth && current.getId().equals("storage2")) {
                 ghostPick = MathUtils.random(GHOST_FILES.length - 1);   // one of the two, by chance
                 ghostTimer = 0f;
+                game.audio.play("sfx_storage_scare");   // the scare sound as the figure appears (skipped if the sound file is missing)
                 // the usual lightning (nothing changed in it): its first strike comes after GHOST_TIME seconds
                 scareLightning = new Lightning(game.audio, GHOST_TIME, 1000f, 1000f);
             }
@@ -1512,6 +1525,7 @@ public class GameScreen implements Screen {
 
     @Override
     public void hide() {
+        game.muteKeyEnabled = true;
         Gdx.graphics.setSystemCursor(Cursor.SystemCursor.Arrow);
         dispose();
     }

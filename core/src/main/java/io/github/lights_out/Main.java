@@ -16,6 +16,7 @@ public class Main extends Game {
     public SpriteBatch batch;
     public BitmapFont font;
     public SoundManager audio;   // shared by every screen, so the storm never restarts
+    public boolean muteKeyEnabled = true;   // false while a minigame needs the M key as a letter (the door lock minigame)
 
     private ShapeRenderer fadeShapes;   // draws the black cover for the fade-in
     private float fadeLeft = 0f;        // seconds of fade-in left
@@ -36,7 +37,7 @@ public class Main extends Game {
         super.render();   // draws the current screen
         drawFadeIn();     // the black cover that slowly disappears after a screen change
         Preload.update(); // sends one background-loaded picture to the graphics card (never more than one per frame)
-        if (Gdx.input.isKeyJustPressed(Input.Keys.M)) audio.toggleMute();   // M = mute / unmute
+        if (muteKeyEnabled && Gdx.input.isKeyJustPressed(Input.Keys.M)) audio.toggleMute();   // M = mute / unmute
         audio.update(Gdx.graphics.getDeltaTime());
     }
 

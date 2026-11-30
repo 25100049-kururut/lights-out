@@ -41,6 +41,8 @@ public class TowelMinigame {
     private static final float FLASH_TIME = 0.45f;
     private static final float GAP_SHOW_TIME = 2.2f;   // how long the skipped spots flash red
     private static final float FINISH_DELAY = 1.8f;    // pause after the door is sealed
+    private static final float WIPE_STEP = 55f;        // after wiping this far along the line, the splash sound plays once
+    private static final float WIPE_MIN_GAP = 0.3f;    // never more often than this (seconds)
 
     // Look
     private static final float STRIP_W = 20f;          // thickness of the cloth strip on the gap
@@ -88,6 +90,10 @@ public class TowelMinigame {
     private boolean statusGood = false;
     private float finishTimer = 0f;
     private float time = 0f;
+
+    private float wipeDistance = 0f;   // how far the cloth moved along the line since the last splash
+    private float wipeCooldown = 0f;
+    private boolean wipeEvent = false;
 
     private int failsPending = 0;
     private int lastFailReason = FAIL_OUTSIDE;
@@ -141,6 +147,9 @@ public class TowelMinigame {
         failsPending = 0;
         finishedEvent = false;
         hasMouse = false;
+        wipeDistance = 0f;
+        wipeCooldown = 0f;
+        wipeEvent = false;
     }
 
     public void close() {
@@ -158,6 +167,13 @@ public class TowelMinigame {
         int f = failsPending;
         failsPending = 0;
         return f;
+    }
+
+    /** True once each time the cloth has wiped a bit further along the gap (play the splash sound). */
+    public boolean takeWipe() {
+        boolean w = wipeEvent;
+        wipeEvent = false;
+        return w;
     }
 
     /** True once, when the gap is completely covered. */
@@ -242,6 +258,7 @@ public class TowelMinigame {
         if (flash > 0f) flash = Math.max(0f, flash - delta);
         if (shake > 0f) shake = Math.max(0f, shake - delta);
         if (failCooldown > 0f) failCooldown = Math.max(0f, failCooldown - delta);
+        if (wipeCooldown > 0f) wipeCooldown = Math.max(0f, wipeCooldown - delta);
         if (gapTimer > 0f) gapTimer = Math.max(0f, gapTimer - delta);
         if (statusTimer > 0f) statusTimer = Math.max(0f, statusTimer - delta);
 
@@ -287,6 +304,12 @@ public class TowelMinigame {
             float maxJump = MAX_JUMP * Math.max(1f, delta * 60f);
             if (jump <= maxJump) {
                 cover(lastT, t);
+                wipeDistance += jump;   // the cloth is really wiping: now and then the water splashes
+                if (wipeDistance >= WIPE_STEP && wipeCooldown <= 0f) {
+                    wipeDistance = 0f;
+                    wipeCooldown = WIPE_MIN_GAP;
+                    wipeEvent = true;
+                }
             } else {
                 cover(t, t);            // the spots in between stay uncovered
                 gapTimer = GAP_SHOW_TIME;

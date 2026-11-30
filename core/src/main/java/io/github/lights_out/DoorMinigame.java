@@ -51,7 +51,8 @@ public class DoorMinigame {
     private static final float ZONE_MIN_START = 110f;          // the zone is never too close to the start
     private static final float ZONE_MAX_START = 250f;
     private static final float TOLERANCE = 4f;                 // forgiving degrees after the end of the zone
-    private static final float CHECK_DELAY = 0.9f;             // pause before the line starts moving
+    private static final float CHECK_DELAY_FIRST = 0.35f;      // little pause after the spam bar, before the first letter's line moves
+    private static final float CHECK_DELAY_NEXT = 0.12f;       // tiny pause between one letter and the next (so it feels continuous)
 
     private static final float FAIL_PAUSE = 0.7f;              // pause after a mistake, then the bar comes back
     private static final float FLASH_TIME = 0.45f;
@@ -163,10 +164,10 @@ public class DoorMinigame {
         kick = 0f;
     }
 
-    private void startCheck() {
+    private void startCheck(boolean first) {
         phase = Phase.CHECK;
         needle = 0f;
-        checkDelay = CHECK_DELAY;
+        checkDelay = first ? CHECK_DELAY_FIRST : CHECK_DELAY_NEXT;
         targetKey = Input.Keys.A + MathUtils.random(25);
         zoneWidth = Math.max(ZONE_MIN_WIDTH, ZONE_WIDTH - ZONE_SHRINK * successes);
         zoneStart = MathUtils.random(ZONE_MIN_START, ZONE_MAX_START);
@@ -202,7 +203,7 @@ public class DoorMinigame {
             say("LOCKED!", true, 99f);
         } else {
             say("Nice! " + (CHECKS_NEEDED - successes) + " more", true, 1.2f);
-            startCheck();
+            startCheck(false);
         }
     }
 
@@ -238,7 +239,7 @@ public class DoorMinigame {
                 }
 
                 if (level >= 1f) {
-                    startCheck();
+                    startCheck(true);
                 } else if (level <= 0f) {
                     level = 0f;
                     phase = Phase.LOST;

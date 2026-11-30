@@ -23,6 +23,10 @@ public class SoundManager {
         // general
         "sfx_power_down", "sfx_creak", "sfx_thump", "sfx_heartbeat", "sfx_sting", "sfx_click", "sfx_flashlight",
         "sfx_bell", "sfx_ding", "sfx_lightning_1", "sfx_lightning_2", "sfx_lightning_3",
+        // the close thunder when PLAY is clicked, and the scare in the storage room
+        "sfx_play_thunder", "sfx_storage_scare",
+        // the wrong-answer buzzer (medkit task) and the water splash while wiping the door with the cloth
+        "sfx_wrong", "sfx_wipe",
         // the heartbeat that plays when you make a mistake: 1, 2 or 3 "thud-thud" beats (cut from your heartbeat recording)
         "sfx_mistake_heart_1", "sfx_mistake_heart_2", "sfx_mistake_heart_3",
         // task 1: drawers and sharp things

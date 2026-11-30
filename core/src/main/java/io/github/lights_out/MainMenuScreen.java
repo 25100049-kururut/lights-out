@@ -39,7 +39,7 @@ public class MainMenuScreen implements Screen {
     private static final float MAX_WAIT = 9f;
 
     // What happens after the player clicks PLAY (seconds since the click)
-    private static final float START_THUNDER = 0.45f;     // the thunder rumble follows the flash
+    private static final float FLASH_STRENGTH = 0.35f;    // how strong the white flash is (0 = none, 1 = fully white): "faint"
     private static final float START_FADE_BEGIN = 0.5f;   // the screen starts to go black
     private static final float START_FADE_END = 1.9f;     // it is fully black
     private static final float START_SWITCH = 2.3f;       // the next screen starts (after a short moment of black)
@@ -61,8 +61,6 @@ public class MainMenuScreen implements Screen {
     private float messageTimer = 0f;
     private float time = 0f;
 
-
-
     // Buttons grow when the mouse is on them, and pop out even more when they are clicked
     private static final float HOVER_SCALE = 1.12f;   // size of the button under the mouse (1 = normal)
     private static final float PRESS_SCALE = 1.25f;   // size right after it was clicked
@@ -71,7 +69,6 @@ public class MainMenuScreen implements Screen {
     private int pressedIndex = -1;
     private boolean keyboardActive = false;           // true after the player used the UP / DOWN keys
     private float pressTimer = 0f;
-
 
     private final ShapeRenderer shapes = new ShapeRenderer();
     private boolean starting = false;        // PLAY was clicked: the lightning and the fade to black are happening
@@ -147,12 +144,11 @@ public class MainMenuScreen implements Screen {
         if (Gdx.input.isKeyJustPressed(Input.Keys.DOWN)) { selected = (selected + 1) % 3; keyboardActive = true; }
         if (Gdx.input.isKeyJustPressed(Input.Keys.UP)) { selected = (selected + 2) % 3; keyboardActive = true; }
 
-
         boolean clicked = Gdx.input.justTouched() && overButton;
         boolean enter = Gdx.input.isKeyJustPressed(Input.Keys.ENTER)
             || Gdx.input.isKeyJustPressed(Input.Keys.SPACE);
         if (pressTimer > 0f) pressTimer -= delta;
-        if (!starting && (clicked || enter)) {   // (nothing can be clicked while the fade happens)
+        if (!starting && (clicked || enter)) {   // (nothing can be clicked while the lightning and the fade happen)
             pressedIndex = selected;
             pressTimer = PRESS_TIME;
             if (choose(selected)) return;
@@ -231,11 +227,6 @@ public class MainMenuScreen implements Screen {
     private void updateStart(float delta) {
         startTime += delta;
 
-        if (!startThunderDone && startTime >= START_THUNDER) {
-            startThunderDone = true;
-            game.audio.thunder(1f);   // the rumble after the crack
-        }
-
         // the black cover (fades in slowly)
         float black = 0f;
         if (startTime >= START_FADE_END) {
@@ -245,14 +236,25 @@ public class MainMenuScreen implements Screen {
             black = k * k * (3f - 2f * k);   // smooth
         }
 
-        if (black > 0f) {
+        // a faint white flash right after the click: a quick rise, then it dies away
+        float white = 0f;
+        if (startTime < 0.06f) white = FLASH_STRENGTH * (startTime / 0.06f);
+        else if (startTime < 0.45f) white = FLASH_STRENGTH * (1f - (startTime - 0.06f) / 0.39f);
+
+        if (black > 0f || white > 0f) {
             viewport.apply();
             shapes.setProjectionMatrix(viewport.getCamera().combined);
             Gdx.gl.glEnable(GL20.GL_BLEND);
             Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
             shapes.begin(ShapeRenderer.ShapeType.Filled);
-            shapes.setColor(0f, 0f, 0f, black);
-            shapes.rect(0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
+            if (black > 0f) {
+                shapes.setColor(0f, 0f, 0f, black);
+                shapes.rect(0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
+            }
+            if (white > 0f) {
+                shapes.setColor(0.93f, 0.96f, 1f, white);
+                shapes.rect(0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
+            }
             shapes.end();
         }
 
@@ -273,7 +275,8 @@ public class MainMenuScreen implements Screen {
             startTime = 0f;
             startThunderDone = false;
             lightning.setEnabled(false);   // no random flash in between
-            game.audio.lightning(1f);      // the loud crack, together with the white flash
+            game.audio.lightning(1f);      // the loud lightning crack
+            game.audio.play("sfx_play_thunder", 1f);   // the close thunder (boom)
             return false;
         } else if (index == 1) {
             messageTimer = 2.5f;

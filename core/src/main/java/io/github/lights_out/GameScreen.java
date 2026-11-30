@@ -32,8 +32,12 @@ public class GameScreen implements Screen {
     private static final int START_OPEN = 4;           // how open the windows start (4 = wide open = 4 hits each)
     private static final int MAX_CHANCES = 10;         // how many mistakes you can make before the jumpscare (hidden from the player)
     private static final int CHANCES_PER_TASK = 2;     // chances you get back when you finish a task
-    private static final float TASK_TIME = 90f;        // seconds you get to finish a whole task, counted from the moment the task starts (then the jumpscare). Hidden from the player.
-    private static final float DREAD_START = 0.5f;     // share of the time used when the heartbeat and the red darkness start (0.5 = after 45 s)
+    private static final float TASK_TIME = 120f;       // seconds (2 minutes) you get to finish a whole task, counted from the moment the task starts (then the jumpscare). Hidden from the player.
+    private static final int LAST_TIMED_TASK = 6;      // tasks 1 to 6 have the timer (windows, leaks, plugs, doors, seeps, medkit). Task 0 and 7 do not.
+    private static final float BEAT_SOFT_AT = 60f;     // after 1 minute: a soft heartbeat (the same one as after a mistake)
+    private static final float BEAT_FAST_AT = 90f;     // after 1 minute 30: a faster and louder heartbeat
+    private static final float GUIDE_AT = 60f;         // after 1 minute: the guide circles appear (they go away when that part is finished)
+    private static final float DREAD_START = 0.5f;     // share of the time used when the screen starts to get dark and red (0.5 = after 1 minute)
     private static final int LOW_CHANCES = 3;          // at this many chances or fewer, the warnings start
 
     private static final float FLASH_BRIGHTNESS = 0.5f; // how bright the brightest lightning flash is (0 to 1)
@@ -212,12 +216,14 @@ public class GameScreen implements Screen {
     private int spillIndex = 0;
     private int plugIndex = 0;
     private int doorIndex = 0;
+    private boolean hasKey = false;    // task 5: the key for the main doors (key_2 from a kitchen drawer)
     private int towelIndex = 0;
 
     // hidden task clock: starts when a task starts (windows, leaks, plugs, doors, seeps) and keeps running until it is finished
     private int clockTask = -1;        // the task the clock is counting for
     private float taskClock = 0f;      // seconds since that task started
     private float timerDanger = 0f;    // 0 = plenty of time, 1 = time is up
+    private float guideAlpha = 0f;     // 0 = guide circles hidden, 1 = fully shown (they fade in after GUIDE_AT seconds)
     private float dreadBeat = 0f;      // beat of the dark red pulse
 
     // timers for the sounds that repeat on their own
@@ -257,6 +263,8 @@ public class GameScreen implements Screen {
             for (Device d : devices) d.setDone(true);
         }
         if (startTask >= 5) {
+            hasKey = true;
+            drawers.takeKey();
             for (MainDoor d : doors) d.setDone(true);
         }
         for (int i = 0; i < GHOST_FILES.length; i++) {
@@ -454,7 +462,8 @@ public class GameScreen implements Screen {
     /**
      * The hidden clock. It starts the moment a task starts (the objective changes) and runs the whole time,
      * inside and outside the minigames, until the task is finished. At TASK_TIME seconds: jumpscare.
-     * Only the tasks that have minigames are timed (windows, leaks, plugs, doors, seeps).
+     * Only the tasks that have minigames are timed (windows, leaks, plugs, doors, seeps, medkit).
+     * After 1 minute the guide circles appear, and the soft heartbeat starts (see updateAudioMood).
      */
     private void updateTaskClock(float delta) {
         if (currentTask != clockTask) {   // a new task just started: the clock starts from 0
@@ -462,10 +471,12 @@ public class GameScreen implements Screen {
             taskClock = 0f;
         }
         timerDanger = 0f;
-        if (currentTask < 1 || currentTask > 5) return;
+        guideAlpha = 0f;
+        if (currentTask < 1 || currentTask > LAST_TIMED_TASK) return;
 
         taskClock += delta;
         timerDanger = Math.min(1f, taskClock / TASK_TIME);
+        guideAlpha = MathUtils.clamp((taskClock - GUIDE_AT) / 1.5f, 0f, 1f);   // fades in over 1.5 seconds
         if (taskClock >= TASK_TIME) {
             taskClock = 0f;
             startJumpscare("TIME RAN OUT", "You took too long. It found you.");
@@ -484,6 +495,7 @@ public class GameScreen implements Screen {
         game.audio.setMusic(0f, 0f);
         game.audio.setHorrorEvents(false);
         game.audio.setHeartbeat(0f);
+        game.audio.setTimerHeartbeat(0f, 0f);
         gameOver = true;
         gameOverTimer = 0f;
         gameOverTitle = title;
@@ -663,6 +675,17 @@ public class GameScreen implements Screen {
                 "The battery is almost dead. It barely lights anything.",
                 "The windows just blew open... and the ceiling is leaking too!",
                 "I should close the windows first.");
+        } else if (item.getName().equals(DrawerView.KEY_NAME) && currentTask == 4 && !hasKey) {
+            // task 5: the key for the main doors goes into the bag
+            item.setVisible(false);
+            hasKey = true;
+            game.audio.play("sfx_pickup");
+            dialogue.say("Got the key! This must be the one for the doors.",
+                "One door in the living room, one in the kitchen. Let's lock them!");
+        } else if (item.getName().equals("key") && currentTask == 4 && !hasKey) {
+            // the other keys are decoys
+            game.audio.play("sfx_clatter", 0.6f, MathUtils.random(0.85f, 1.2f), 0f);
+            dialogue.say("Not this one. It doesn't look like the key for the doors.");
         } else if (currentTask == 6 && collectKitItem(item)) {
             // a medkit material went into the bag
         } else if (item.isSharpAt(x, y)) {
@@ -855,7 +878,8 @@ public class GameScreen implements Screen {
                 currentTask = Math.max(currentTask, 4);
                 gainChances();
                 dialogue.say("That's everything. No more sparks... for now.",
-                    "Now I have to lock both main doors. One in the living room, one in the kitchen!");
+                    "Now I have to lock both main doors. One in the living room, one in the kitchen!",
+                    "But I need the key first... I think I saw some keys in the kitchen drawers.");
             } else {
                 game.audio.play("sfx_ding", 0.7f);
                 dialogue.say("Unplugged. " + devicesLeft() + " more to go!");
@@ -922,7 +946,7 @@ public class GameScreen implements Screen {
             }
         }
 
-        // the hidden task clock: when it reaches 90 seconds, the jumpscare starts
+        // the hidden task clock: when it reaches 2 minutes, the jumpscare starts
         updateTaskClock(delta);
 
         // a mistake used up the last chance: the jumpscare starts
@@ -1114,8 +1138,14 @@ public class GameScreen implements Screen {
                 dialogue.say("A thick cloth. This should block the gap.",
                     "Now to seal both doors before the water floods the house!");
             } else if (hoverDoor != null) {
-                if (hoverDoor.isDone()) dialogue.say("The " + hoverDoor.getName() + " is already locked.");
-                else doorGame.open(hoverDoor);
+                if (hoverDoor.isDone()) {
+                    dialogue.say("The " + hoverDoor.getName() + " is already locked.");
+                } else if (!hasKey) {
+                    game.audio.play("sfx_rattle", 0.5f, MathUtils.random(0.8f, 1.25f), 0f);
+                    dialogue.say("I can't lock it without the key.", "I think I saw some keys in the kitchen drawers.");
+                } else {
+                    doorGame.open(hoverDoor);
+                }
             } else if (overLeft) {
                 goTo(current.getLeftTarget());
             } else if (overRight) {
@@ -1175,11 +1205,13 @@ public class GameScreen implements Screen {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 
-        // small marks on the devices and outlets: yellow sparks = still plugged in, green = unplugged
-        if (currentTask >= 3) drawDeviceMarks();
-        if (currentTask >= 4) drawDoorMarks();
-        if (currentTask >= 5) drawSeepMarks();
-        drawKitMarks();
+        // guide circles: they only appear once the task has taken 1 minute, and each one goes away when its part is finished
+        if (guideAlpha > 0f) {
+            if (currentTask == 3) drawDeviceMarks();
+            if (currentTask == 4) { if (hasKey) drawDoorMarks(); else drawKeyMark(); }
+            if (currentTask == 5) drawSeepMarks();
+            drawKitMarks();   // (only during task 7)
+        }
 
         // edge shadows (and faint light) on the sides that lead somewhere
         if (!drawerOpen && !windowOpen && !leakOpen && !unplugOpen && !doorOpen && !towelOpen && !medkitOpen) {
@@ -1232,7 +1264,8 @@ public class GameScreen implements Screen {
         if (currentTask == 1) info = "Windows closed: " + closedCount() + " of " + windows.size;
         else if (currentTask == 2) info = "Leaks stopped: " + (leaks.size - leaksLeft()) + " of " + leaks.size;
         else if (currentTask == 3) info = "Devices unplugged: " + (devices.size - devicesLeft()) + " of " + devices.size;
-        else if (currentTask == 4) info = "Doors locked: " + (doors.size - doorsLeft()) + " of " + doors.size;
+        else if (currentTask == 4) info = hasKey ? "Doors locked: " + (doors.size - doorsLeft()) + " of " + doors.size
+            : "find the key in the kitchen drawers";
         else if (currentTask == 5) info = hasCloth ? "Doors sealed: " + (seepDoors.size - seepLeft()) + " of " + seepDoors.size
             : "find a cloth in the storage room";
         else if (currentTask == 6) info = kitCount() < MedkitMinigame.NAMES.length
@@ -1269,8 +1302,20 @@ public class GameScreen implements Screen {
         boolean windowsOpen = windowsActive && closedCount() < windows.size;
         game.audio.setMood(windowsOpen ? 1.0f : 0.72f, 0f, 0f);
         float chanceBeat = chances <= LOW_CHANCES ? 1f - (float) chances / (LOW_CHANCES + 1) : 0f;
-        float timeBeat = timerDanger > DREAD_START ? 0.2f + 0.8f * dreadLevel() : 0f;   // the less time, the faster it beats
-        game.audio.setHeartbeat(Math.max(chanceBeat, timeBeat));
+        game.audio.setHeartbeat(chanceBeat);
+
+        // the task timer: the mistake heartbeat, repeated.
+        // 1:00 to 1:30 = soft and slow. From 1:30 = faster and louder, and it speeds up until the time is up.
+        float beatInterval = 0f, beatVolume = 0f;
+        if (timerDanger > 0f && taskClock >= BEAT_FAST_AT) {
+            float p = MathUtils.clamp((taskClock - BEAT_FAST_AT) / (TASK_TIME - BEAT_FAST_AT), 0f, 1f);
+            beatInterval = MathUtils.lerp(0.95f, 0.65f, p);
+            beatVolume = MathUtils.lerp(0.6f, 1f, p);
+        } else if (timerDanger > 0f && taskClock >= BEAT_SOFT_AT) {
+            beatInterval = 1.6f;
+            beatVolume = 0.2f;
+        }
+        game.audio.setTimerHeartbeat(beatInterval, beatVolume);
     }
 
     /** Sounds that repeat by themselves during a task: crackling outlets. (No dripping sound in the leak task any more.) */
@@ -1390,11 +1435,11 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
-    /** Small marks above the devices (and their outlets) of this room. */
+    /** Guide circles above the devices (and their outlets) of this room that are still plugged in. */
     private void drawDeviceMarks() {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         for (Device d : devices) {
-            if (!d.getRoomId().equals(current.getId())) continue;
+            if (d.isDone() || !d.getRoomId().equals(current.getId())) continue;   // unplugged: the guide is gone
 
             Rectangle r = d.getRect();
             float cx = r.x + r.width / 2f;
@@ -1412,36 +1457,42 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
-    /** Small marks above the main doors of this room: yellow = still unlocked, green = locked. */
+    /** Task 5, before the key is found: a guide circle on the small kitchen drawer that holds it. */
+    private void drawKeyMark() {
+        int box = drawers.getKeyBox();
+        if (!drawers.isKeyInDrawer() || !BOX_ROOM[box].equals(current.getId())) return;
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        setMarkColor(false, BOX_MARK_X[box]);
+        shapes.circle(BOX_MARK_X[box], BOX_MARK_Y[box], 6f);
+        shapes.end();
+    }
+
+    /** Guide circles above the main doors of this room that are still unlocked. */
     private void drawDoorMarks() {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         for (MainDoor d : doors) {
-            if (!d.getRoomId().equals(current.getId())) continue;
+            if (d.isDone() || !d.getRoomId().equals(current.getId())) continue;   // locked: the guide is gone
             Rectangle r = d.getRect();
             float cx = r.x + r.width / 2f;
-            setMarkColor(d.isDone(), cx);
+            setMarkColor(false, cx);
             shapes.circle(cx, r.y + r.height + 14f, 7f);
         }
         shapes.end();
     }
 
     /**
-     * Small water-drop marks above the doors the rain water seeps under: blue = still leaking, green = sealed.
-     * A yellow mark also shows where the cloth is, until you pick it up.
+     * Guide water-drops above the doors the rain water still seeps under.
+     * A yellow circle also shows where the cloth is, until you pick it up.
      */
     private void drawSeepMarks() {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         for (SeepDoor d : seepDoors) {
-            if (!d.getRoomId().equals(current.getId())) continue;
+            if (d.isDone() || !d.getRoomId().equals(current.getId())) continue;   // sealed: the guide is gone
             Rectangle r = d.getRect();
             float cx = r.x + r.width / 2f;
-            float cy = r.y + r.height + 20f;   // above the door (the lock mark sits just below)
-            if (d.isDone()) {
-                shapes.setColor(0.2f, 0.85f, 0.35f, 0.9f);
-            } else {
-                float a = 0.5f + 0.5f * Math.max(0f, MathUtils.sin(time * 7f + cx));
-                shapes.setColor(0.3f, 0.7f, 1f, a);
-            }
+            float cy = r.y + r.height + 20f;   // above the door
+            float a = (0.5f + 0.5f * Math.max(0f, MathUtils.sin(time * 7f + cx))) * guideAlpha;
+            shapes.setColor(0.3f, 0.7f, 1f, a);
             shapes.circle(cx, cy + 22f, 8f);
             shapes.triangle(cx - 7.5f, cy + 25f, cx + 7.5f, cy + 25f, cx, cy + 42f);   // the tip of the drop
         }
@@ -1475,9 +1526,9 @@ public class GameScreen implements Screen {
 
     private void setMarkColor(boolean done, float seed) {
         if (done) {
-            shapes.setColor(0.2f, 0.85f, 0.35f, 0.9f);
+            shapes.setColor(0.2f, 0.85f, 0.35f, 0.9f * guideAlpha);
         } else {
-            float a = 0.45f + 0.55f * Math.max(0f, MathUtils.sin(time * 9f + seed));
+            float a = (0.45f + 0.55f * Math.max(0f, MathUtils.sin(time * 9f + seed))) * guideAlpha;
             shapes.setColor(1f, 0.85f, 0.2f, a);
         }
     }
@@ -1535,6 +1586,8 @@ public class GameScreen implements Screen {
         for (Room r : rooms.values()) r.dispose();
         drawers.dispose();
         if (matchTex != null) matchTex.dispose();
+        game.audio.setHeartbeat(0f);               // no heartbeat left over in the menu
+        game.audio.setTimerHeartbeat(0f, 0f);
         Preload.queueGameAssets();   // load the pictures again in the background, so the next game starts without a freeze
         dialogue.dispose();
         windowFrames.dispose();

@@ -22,6 +22,8 @@ import com.badlogic.gdx.utils.Array;
  */
 public class DrawerView {
     public static final int BOX_COUNT = 7;
+    /** The name of the key for the main doors (key_2.png). It lies in the small kitchen drawer that has no flashlight. */
+    public static final String KEY_NAME = "house_key";
 
     private static final float PANEL_X = 190f;
     private static final float PANEL_Y = 150f;
@@ -50,6 +52,7 @@ public class DrawerView {
     private final Array<Array<Item>> boxes = new Array<>();
     private final Item flashlight;
     private final int flashlightBox;   // which place the flashlight is buried in (0 or 1)
+    private final int keyBox;          // which place holds the key for the main doors (the other small kitchen drawer)
     private final Texture pixel;
 
     private boolean loaded = false;
@@ -72,8 +75,9 @@ public class DrawerView {
         for (int i = 0; i < BOX_COUNT; i++) boxes.add(new Array<Item>());
 
         flashlightBox = (flashlightDrawer == 0) ? 0 : 1;
+        keyBox = (flashlightBox == 0) ? 1 : 0;
         flashlight = buildBuriedDrawer(boxes.get(flashlightBox));
-        buildDecoyDrawer(boxes.get(flashlightBox == 0 ? 1 : 0));
+        buildDecoyDrawer(boxes.get(keyBox));
 
         buildBottomLeftDrawer(boxes.get(2));
         buildBottomRightDrawer(boxes.get(3));
@@ -98,11 +102,11 @@ public class DrawerView {
         return f;
     }
 
-    /** The other small kitchen drawer: no flashlight, just a few things and the thermometer. */
+    /** The other small kitchen drawer: no flashlight. It has a few things, the thermometer and the key for the main doors. */
     private void buildDecoyDrawer(Array<Item> list) {
         list.add(new Item("thermometer", "thermometer.png", false, 320, 370, 215, 0));
         list.add(new Item("fork", "fork.png", true, 800, 330, 230, 60));
-        list.add(new Item("key", "key_2.png", false, 460, 400, 150, 25));
+        list.add(new Item(KEY_NAME, "key_2.png", false, 460, 400, 150, 25));   // the real key (task 5)
         list.add(new Item("key", "key_3.png", false, 600, 280, 150, -40));
     }
 
@@ -215,6 +219,24 @@ public class DrawerView {
     public void takeFlashlight() {
         flashlight.setVisible(false);
         flashlightBuried = false;
+    }
+
+    /** Which place holds the key for the main doors (task 5). */
+    public int getKeyBox() { return keyBox; }
+
+    /** True while the key for the main doors is still lying in its drawer. */
+    public boolean isKeyInDrawer() {
+        for (Item it : boxes.get(keyBox)) {
+            if (it.isVisible() && it.getName().equals(KEY_NAME)) return true;
+        }
+        return false;
+    }
+
+    /** The key went into the player's bag: it is not in the drawer any more. */
+    public void takeKey() {
+        for (Item it : boxes.get(keyBox)) {
+            if (it.getName().equals(KEY_NAME)) it.setVisible(false);
+        }
     }
 
     /** True while something still lies on top of the flashlight (it cannot be grabbed until all of it is moved away). */

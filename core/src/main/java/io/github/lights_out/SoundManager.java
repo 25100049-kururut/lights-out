@@ -66,6 +66,10 @@ public class SoundManager {
     private float heartIntensity = 0f;   // 0 = no heartbeat, 1 = fast and loud
     private float heartTimer = 0f;
 
+    private float timerBeatInterval = 0f;   // heartbeat of the task timer: seconds between beats (0 = off)
+    private float timerBeatVolume = 0f;
+    private float timerBeatTimer = 0f;
+
     public SoundManager() {
         int missing = 0;
         for (int i = 0; i < LOOP_FILES.length; i++) {
@@ -143,6 +147,15 @@ public class SoundManager {
         heartIntensity = MathUtils.clamp(intensity, 0f, 1f);
     }
 
+    /**
+     * The heartbeat of the task timer. It is the same "thud-thud" you hear after a mistake, repeated.
+     * interval: seconds between beats (smaller = faster), 0 turns it off. volume: 0 to 1.
+     */
+    public void setTimerHeartbeat(float interval, float volume) {
+        timerBeatInterval = Math.max(0f, interval);
+        timerBeatVolume = MathUtils.clamp(volume, 0f, 1f);
+    }
+
     /** Plays a thunder clap. volume: 0 to 1 (far away = quiet). */
     public void thunder(float vol) {
         int n = THUNDER.length;
@@ -206,6 +219,18 @@ public class SoundManager {
             }
         } else {
             heartTimer = 0f;
+        }
+
+        // heartbeat of the task timer (the mistake heartbeat, repeated)
+        if (timerBeatInterval > 0f) {
+            timerBeatTimer -= delta;
+            if (timerBeatTimer <= 0f) {
+                timerBeatTimer = timerBeatInterval;
+                Sound s = effects.get("sfx_mistake_heart_1");
+                if (s != null) s.play(timerBeatVolume * master, 1f, 0f);
+            }
+        } else {
+            timerBeatTimer = 0f;
         }
     }
 

@@ -498,6 +498,7 @@ public class GameScreen implements Screen {
     private void startDark() {
         darkStarted = true;
         headsGame.start();
+        game.audio.startHorrorMusic();   // the horror music plays during the dark
         dialogue.say("It's pitch black in here... I can't see anything.",
             "Something is coming. Click the faces to make them go away!");
     }
@@ -510,6 +511,7 @@ public class GameScreen implements Screen {
     private void startJumpscare(String title, String text, Texture pic, float focusY) {
         drawers.close();
         headsGame.stop();
+        game.audio.stopHorrorMusic(true);   // the music stops at once: only the scream (jumpscare.wav, the same for every jumpscare)
         minigame.close();
         leakGame.close();
         unplugGame.close();
@@ -1014,6 +1016,7 @@ public class GameScreen implements Screen {
                 headsGame.getScareTexture(headScare), HeadsMinigame.SCARE_FOCUS[headScare]);
         }
         if (headsGame.takeFinished()) {   // the minute is over
+            game.audio.stopHorrorMusic();   // the music fades out
             survived = true;
             survivedTimer = 0f;
             game.audio.setHorrorEvents(false);
@@ -1713,6 +1716,7 @@ public class GameScreen implements Screen {
         if (noiseTex != null) for (Texture n : noiseTex) n.dispose();
         game.audio.setHeartbeat(0f);               // no heartbeat left over in the menu
         game.audio.setTimerHeartbeat(0f, 0f);
+        game.audio.stopHorrorMusic(true);          // no horror music left over in the menu
         Preload.queueGameAssets();   // load the pictures again in the background, so the next game starts without a freeze
         dialogue.dispose();
         windowFrames.dispose();

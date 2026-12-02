@@ -68,6 +68,15 @@ public class SoundManager {
     private Sound voiceSound = null;   // the voice line that is talking right now (the radio)
     private long voiceId = -1;
 
+    // The horror music of task 8 (the dark with the faces). It fades in when the dark starts and fades out when it ends.
+    private static final String[] HORROR_FILES = {"horror_music.ogg", "horror_music.wav"};   // the first one that exists is used
+    private static final float HORROR_MAX = 0.75f;       // how loud the horror music gets (0 to 1)
+    private static final float HORROR_FADE_IN = 0.8f;    // volume per second while it fades in
+    private static final float HORROR_FADE_OUT = 1.2f;   // ... and while it fades out
+    private Music horror = null;
+    private float horrorVolume = 0f;
+    private boolean horrorWanted = false;
+
     private float heartIntensity = 0f;   // 0 = no heartbeat, 1 = fast and loud
     private float heartTimer = 0f;
 
@@ -82,6 +91,18 @@ public class SoundManager {
             loops[i] = Gdx.audio.newMusic(Gdx.files.internal(LOOP_FILES[i]));
             loops[i].setLooping(true);
             loops[i].setVolume(0f);
+        }
+        for (String f : HORROR_FILES) {
+            if (Gdx.files.internal(f).exists()) {
+                horror = Gdx.audio.newMusic(Gdx.files.internal(f));
+                horror.setLooping(true);
+                horror.setVolume(0f);
+                break;
+            }
+        }
+        if (horror == null) {
+            missing++;
+            Gdx.app.error("SoundManager", "Missing sound file: horror_music.ogg (the music of task 8)");
         }
         for (int i = 0; i < THUNDER.length; i++) {
             if (!exists(THUNDER[i])) { missing++; continue; }
@@ -129,6 +150,25 @@ public class SoundManager {
         if (!MUSIC_ENABLED) return;
         target[1] = MathUtils.clamp(calm, 0f, 1f);
         target[2] = MathUtils.clamp(tense, 0f, 1f);
+    }
+
+    /** Task 8: the horror music fades in and plays (it loops) until stopHorrorMusic() is called. */
+    public void startHorrorMusic() {
+        horrorWanted = true;
+    }
+
+    /** The horror music fades out. */
+    public void stopHorrorMusic() {
+        horrorWanted = false;
+    }
+
+    /** instant = true: the music stops right now (used when the jumpscare scream must be heard clean). */
+    public void stopHorrorMusic(boolean instant) {
+        horrorWanted = false;
+        if (instant) {
+            horrorVolume = 0f;
+            if (horror != null) { horror.setVolume(0f); horror.stop(); }
+        }
     }
 
     /** Kept so old calls still work. Nothing is left to turn off (no random noises, no whispers). */
@@ -231,6 +271,18 @@ public class SoundManager {
             if (loops[i] != null) loops[i].setVolume(volume[i] * LOOP_MAX[i] * master);
         }
 
+        // the horror music of task 8: fades in, plays, fades out
+        if (horror != null) {
+            if (horrorWanted) {
+                horrorVolume = Math.min(1f, horrorVolume + HORROR_FADE_IN * delta);
+                if (!horror.isPlaying()) horror.play();   // (this also starts it again if it ever stops by itself)
+            } else if (horrorVolume > 0f) {
+                horrorVolume = Math.max(0f, horrorVolume - HORROR_FADE_OUT * delta);
+                if (horrorVolume == 0f) horror.stop();
+            }
+            horror.setVolume(horrorVolume * HORROR_MAX * master);
+        }
+
         // heartbeat when the player is in danger
         if (heartIntensity > 0.01f) {
             heartTimer -= delta;
@@ -258,6 +310,7 @@ public class SoundManager {
 
     public void dispose() {
         for (Music m : loops) if (m != null) m.dispose();
+        if (horror != null) horror.dispose();
         for (Sound s : thunders) if (s != null) s.dispose();
         for (Sound s : effects.values()) s.dispose();
     }

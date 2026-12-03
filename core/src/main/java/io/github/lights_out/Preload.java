@@ -57,7 +57,9 @@ public final class Preload {
         queue("kitchen_cw_no_leak.png", false);
         queue("kitchen_cw_with_leak.png", false);
         queue("kitchen_ow_with_leak.png", false);
-        queue("temp_storage_1.png", false);
+        queue("storageroom1_no_leak.png", false);
+        queue("storageroom1_with_leak.png", false);
+        queue("storageroom1_with_leak_with_buckets.png", false);
         queue("livingroom_cw_no_leak.png", false);
         queue("livingroom_cw_with_leak.png", false);
         queue("livingroom_first_ow_with_leak.png", false);

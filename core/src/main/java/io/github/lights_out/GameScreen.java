@@ -145,6 +145,9 @@ public class GameScreen implements Screen {
     private final Array<SeepDoor> seepDoors = new Array<>();
     private boolean hasCloth = false;      // the cloth from the storage room (task 6)
 
+    // Task 3: the buckets stand in storage room 1 (click area = pixels in its 3840x2160 picture). You need them to catch the leaks.
+    private final BucketPickup bucketPickup = BucketPickup.fromImage("storage1", 908f, 1280f, 1401f, 1609f, 3840f, 2160f);
+
     // Task 6 scare: when you go to storage room 2 with the cloth, someone stands near the door; a second later
     // the lightning strikes and the figure is gone.
     private static final String[] GHOST_FILES = {"JumpscareStanding1.png", "JumpscareStanding2.png"};
@@ -267,6 +270,7 @@ public class GameScreen implements Screen {
             }
         }
         if (startTask >= 3) {
+            bucketPickup.setTaken(true);
             for (Leak l : leaks) l.setDone(true);
         }
         if (startTask >= 4) {
@@ -356,7 +360,10 @@ public class GameScreen implements Screen {
         addRoom(kitchen);
 
         // Storage 1: left AND right side of screen -> storage 2
-        Room storage1 = new Room("storage1", "Storage Room 1", "temp_storage_1.png", 1f);
+        // (its pictures are 3840x2160: no leak / the puddle / the puddle with the buckets still standing there)
+        Room storage1 = new Room("storage1", "Storage Room 1", "storageroom1_no_leak.png", 1f);
+        storage1.setLeakTexturePath("storageroom1_with_leak.png");                   // shown while the puddle is there
+        storage1.setBucketTexturePath("storageroom1_with_leak_with_buckets.png");    // ... and the buckets are not taken yet
         storage1.setLeftTarget("storage2");
         storage1.setRightTarget("storage2");
         addRoom(storage1);
@@ -381,7 +388,7 @@ public class GameScreen implements Screen {
         // The puddles (leaks): room, x of the middle, y of the middle, width
         leaks.add(new Leak("kitchen", 638, 223, 100));   // on the puddle of kitchen_cw_with_leak.png
         leaks.add(new Leak("living", 507, 116, 160));   // on the puddle of livingroom_cw_with_leak.png
-        leaks.add(new Leak("storage1", 347, 161, 115));
+        leaks.add(new Leak("storage1", 385, 123, 150, 210, 64));   // on the puddle of storageroom1_with_leak.png
         leaks.add(new Leak("storage2", 507, 149, 150));   // on the puddle of storageroom2_with_leak.png
 
         // The devices to unplug: room, name, x, y, width, height (the click area on the device).
@@ -575,6 +582,10 @@ public class GameScreen implements Screen {
             }
             if (openMask != 0) return current.getOpenWindowTexture(openMask);
         }
+        // storage room 1: the picture where the buckets still stand next to the puddle, until you take them
+        if (current.getBucketTexture() != null && currentTask == 2 && !bucketPickup.isTaken()) {
+            return current.getBucketTexture();
+        }
         if (current.getLeakTexture() != null && currentTask >= 2) {
             for (Leak l : leaks) {
                 if (l.getRoomId().equals(current.getId()) && !l.isDone()) return current.getLeakTexture();
@@ -623,6 +634,12 @@ public class GameScreen implements Screen {
     private boolean clothAt(float x, float y) {
         if (currentTask < 5 || hasCloth || !current.getId().equals("storage1")) return false;
         return Math.abs(x - CLOTH_X) <= CLOTH_W / 2f + 10f && Math.abs(y - CLOTH_Y) <= 55f;
+    }
+
+    /** True if the mouse is over the buckets in storage room 1 (task 3, until they are taken). */
+    private boolean bucketAt(float x, float y) {
+        if (currentTask != 2 || bucketPickup.isTaken() || !current.getId().equals(bucketPickup.getRoomId())) return false;
+        return bucketPickup.contains(x, y);
     }
 
     private int kitCount() {
@@ -794,7 +811,7 @@ public class GameScreen implements Screen {
                     currentTask = Math.max(currentTask, 2);
                     gainChances();
                     dialogue.say("That's all of them. The wind can't get in now.",
-                        "Let's now deal with that leak.");
+                        "Now the leaks. I'll need a bucket to catch the water... I saw some in storage room 1.");
                 } else {
                     game.audio.play("sfx_ding", 0.7f);
                     dialogue.say("That one's shut. " + (windows.size - closedCount()) + " more to go.");
@@ -1097,6 +1114,7 @@ public class GameScreen implements Screen {
         MainDoor hoverDoor = free ? doorAt(mouse.x, mouse.y) : null;
         SeepDoor hoverSeep = free ? seepAt(mouse.x, mouse.y) : null;
         boolean hoverCloth = free && clothAt(mouse.x, mouse.y);
+        boolean hoverBucket = free && bucketAt(mouse.x, mouse.y);
         boolean hoverMatch = free && matchAt(mouse.x, mouse.y);
         boolean overLeft = roomActive && inside && current.getLeftTarget() != null && mouse.x < EDGE_ZONE;
         boolean overRight = roomActive && inside && current.getRightTarget() != null
@@ -1118,7 +1136,7 @@ public class GameScreen implements Screen {
         boolean overPlug = unplugOpen && (unplugGame.isGrabbed() || unplugGame.isOverPlug(mouse.x, mouse.y));
         Gdx.graphics.setSystemCursor(
             (hs != null || openWindow != null || overPuddle || overPlugged || overUnlocked || overLeft || overRight
-                || overSeep || hoverCloth || hoverMatch || towelOpen
+                || overSeep || hoverCloth || hoverBucket || hoverMatch || towelOpen
                 || hoverMedkit || (medkitOpen && medkitGame.isOverPiece(mouse.x, mouse.y))
                 || (headsOpen && headsGame.isOverHead(mouse.x, mouse.y))
                 || hoverItem != null || drawers.isDragging() || overButton || overPlug)
@@ -1181,8 +1199,19 @@ public class GameScreen implements Screen {
                 minigame.open(openWindow);
             } else if (shutWindow != null) {
                 dialogue.say("This window is already closed.");
+            } else if (hoverBucket) {
+                bucketPickup.setTaken(true);
+                game.audio.play("sfx_clatter", 0.7f, 1.1f, 0f);   // (sfx_pickup is not in SoundManager.EFFECTS, so it would be silent)
+                dialogue.say("Two sturdy buckets. These will catch the water.",
+                    "Now I have to find every leak and put one under it!");
             } else if (hoverLeak != null) {
                 if (hoverLeak.isDone()) dialogue.say("I already put a bucket here.");
+                else if (!bucketPickup.isTaken()) {
+                    // the water drips, but there is nothing to catch it with yet
+                    game.audio.play("sfx_click", 0.5f, 0.9f, 0f);
+                    dialogue.say("Water is dripping through the ceiling!",
+                        "I need a bucket to catch it. I saw some in storage room 1.");
+                }
                 else leakGame.open(hoverLeak);
             } else if (hoverDevice != null) {
                 if (hoverDevice.isDone()) dialogue.say("The " + hoverDevice.getName() + " is already unplugged.");
@@ -1280,6 +1309,7 @@ public class GameScreen implements Screen {
 
         // guide circles: they only appear once the task has taken 1 minute, and each one goes away when its part is finished
         if (guideAlpha > 0f) {
+            if (currentTask == 2) drawBucketMark();
             if (currentTask == 3) drawDeviceMarks();
             if (currentTask == 4) { if (hasKey) drawDoorMarks(); else drawKeyMark(); }
             if (currentTask == 5) drawSeepMarks();
@@ -1342,7 +1372,8 @@ public class GameScreen implements Screen {
 
         String info;
         if (currentTask == 1) info = "Windows closed: " + closedCount() + " of " + windows.size;
-        else if (currentTask == 2) info = "Leaks stopped: " + (leaks.size - leaksLeft()) + " of " + leaks.size;
+        else if (currentTask == 2) info = bucketPickup.isTaken() ? "Leaks stopped: " + (leaks.size - leaksLeft()) + " of " + leaks.size
+            : "get the buckets in storage room 1";
         else if (currentTask == 3) info = "Devices unplugged: " + (devices.size - devicesLeft()) + " of " + devices.size;
         else if (currentTask == 4) info = hasKey ? "Doors locked: " + (doors.size - doorsLeft()) + " of " + doors.size
             : "find the key in the kitchen drawers";
@@ -1581,6 +1612,17 @@ public class GameScreen implements Screen {
                 shapes.circle(ox, o.y + o.height + 10f, 5f);
             }
         }
+        shapes.end();
+    }
+
+    /** Task 3, before the buckets are taken: a guide circle above them in storage room 1. */
+    private void drawBucketMark() {
+        if (bucketPickup.isTaken() || !current.getId().equals(bucketPickup.getRoomId())) return;
+        Rectangle r = bucketPickup.getRect();
+        float cx = r.x + r.width / 2f;
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        setMarkColor(false, cx);
+        shapes.circle(cx, r.y + r.height + 14f, 7f);
         shapes.end();
     }
 

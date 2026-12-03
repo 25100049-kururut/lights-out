@@ -16,29 +16,33 @@ import com.badlogic.gdx.utils.Array;
  * reaches you: that is the jumpscare, with the full picture (head_1.jpeg, head_2.jpeg, head_3.jpeg).
  * After SURVIVE_TIME seconds the faces are gone and you made it.
  *
+ * - The background is pure black. The faces are the ones that glitch (colour split, sliced pieces, blocks, flicker).
  * - The faces are dark. After BLINK_AFTER seconds on screen a face starts to blink red.
  * - Some faces are smaller, as if they were far away (and harder to click).
- * - From FAST_AFTER seconds the faces come faster and they shake and jolt rapidly.
- * - The background is black with VHS white noise. The faces are drawn on top of it (with a dark halo), so they stay clear.
+ * - From RAMP_START seconds the faces slowly come faster and get bigger.
+ * - From INTENSE_AFTER seconds it gets intense: they come even faster, shake and jolt rapidly, and glitch much more.
  */
 public class HeadsMinigame {
     // Rules
     public static final float SURVIVE_TIME = 60f;      // how long you have to survive (seconds)
-    private static final float FAST_AFTER = 25f;       // from here the faces come faster and shake rapidly
-    private static final float CLICK_TIME = 3f;        // seconds you have to click a face (until FAST_AFTER)
-    private static final float CLICK_TIME_FAST = 3f;   // ... and after FAST_AFTER (make it smaller to be even harder)
+    private static final float RAMP_START = 15f;       // from here the faces slowly come faster and get bigger
+    private static final float INTENSE_AFTER = 25f;    // from here it is intense: very fast, shaking, glitching
+    private static final float CLICK_TIME = 3f;        // seconds you have to click a face
     private static final int MAX_HEADS = 3;            // never more than this many faces at once
 
     // When faces come
     private static final float FIRST_DELAY = 4.5f;     // quiet dark before the first face
-    private static final float GAP_MIN = 2.4f, GAP_MAX = 4.0f;            // seconds between waves
-    private static final float GAP_MIN_FAST = 1.1f, GAP_MAX_FAST = 2.0f;  // ... after FAST_AFTER
-    private static final float DOUBLE_CHANCE = 0.30f;  // chance that a wave brings two faces together
+    private static final float GAP_MIN = 2.4f, GAP_MAX = 4.0f;                    // seconds between waves at the start
+    private static final float GAP_MIN_RAMP = 1.2f, GAP_MAX_RAMP = 2.1f;          // ... when the ramp has finished (at INTENSE_AFTER)
+    private static final float GAP_MIN_INTENSE = 0.8f, GAP_MAX_INTENSE = 1.5f;    // ... in the intense part
+    private static final float DOUBLE_CHANCE = 0.30f;  // chance that a wave brings two faces together (it grows with the ramp)
     private static final float TRIPLE_CHANCE = 0.08f;  // ... or three
 
     // Looks of the faces
     private static final float HEAD_H = 300f;          // height of a face when it appears (world units)
     private static final float GROW = 0.55f;           // how much bigger it gets by the end of its time (0.55 = 55%)
+    private static final float RAMP_BIGGER = 0.28f;    // by INTENSE_AFTER the new faces are this much bigger (0.28 = 28%)
+    private static final float INTENSE_BIGGER = 0.12f; // ... and this much more in the intense part
     private static final float FADE_IN = 0.45f;        // seconds a face takes to fade in
     private static final float END_FADE = 2.0f;        // seconds the darkness takes to lift when you made it
     private static final float DARK_TINT = 0.42f;      // how dark a face is (1 = the picture as it is, 0 = black)
@@ -47,18 +51,16 @@ public class HeadsMinigame {
     private static final float FAR_CHANCE = 0.35f;     // chance that a face is small and far away
     private static final float FAR_MIN = 0.42f, FAR_MAX = 0.62f;   // the size of a far face (1 = normal)
 
-    // Shaking and jolting (from FAST_AFTER)
-    private static final float FAST_JITTER = 5f;       // how far a face shakes all the time (world units)
-    private static final float FAST_TILT = 3.5f;       // how many degrees it twitches
-    private static final float JOLT_CHANCE = 0.16f;    // chance per frame of a sudden big jolt
+    // Shaking and jolting
+    private static final float RAMP_JITTER = 2.5f;     // how far a face shakes at the end of the ramp (it grows slowly)
+    private static final float INTENSE_JITTER = 5f;    // how far a face shakes all the time in the intense part (world units)
+    private static final float INTENSE_TILT = 3.5f;    // how many degrees it twitches
+    private static final float JOLT_CHANCE = 0.16f;    // chance per frame of a sudden big jolt (intense part)
     private static final float JOLT = 13f;             // how big that jolt is
 
-    // The VHS noise in the background
-    private static final int NOISE_FRAMES = 8;         // different noise pictures, shown in random order
-    private static final int NOISE_W = 160, NOISE_H = 90;
-    private static final float NOISE_ALPHA = 0.20f;    // how strong the white noise is (0 to 1)
-    private static final float BAND_H = 80f;           // height of the bright "tracking" band that rolls down the screen
-    private static final float BAND_SPEED = 70f;       // how fast it rolls (world units per second)
+    // The glitch of the faces
+    private static final float GLITCH_BASE = 0.10f;    // chance per frame that a face glitches (more when it is close, and later in the game)
+    private static final int STRIPS = 14;              // a glitching face is cut into this many horizontal pieces
 
     private static final String[] CUT_FILES = {"head_cut_1.png", "head_cut_2.png", "head_cut_3.png"};
     private static final String[] SCARE_FILES = {"head_1.jpeg", "head_2.jpeg", "head_3.jpeg"};
@@ -72,6 +74,7 @@ public class HeadsMinigame {
         float x, y;          // center
         float rot;           // tilt in degrees
         float size = 1f;     // 1 = normal, smaller = far away
+        float boost = 1f;    // bigger when it was born late in the game
         float age = 0f;      // seconds since it appeared
         float limit;         // seconds until it reaches you
         float dying = -1f;   // -1 = alive, 0 to 1 = going away (after a click)
@@ -79,12 +82,10 @@ public class HeadsMinigame {
     }
 
     private final Texture pixel;
-    private final Texture halo;       // a soft black glow behind every face (it keeps the noise away from the face)
-    private final Texture scanlines;  // faint horizontal VHS lines
-    private final Texture[] noise = new Texture[NOISE_FRAMES];
     private final Texture[] cut = new Texture[CUT_FILES.length];
     private final Texture[] scare = new Texture[SCARE_FILES.length];   // the big pictures, loaded when the dark starts
     private final Array<Head> heads = new Array<>();
+    private final float[] stripShift = new float[STRIPS];
 
     private boolean active = false;
     private Phase phase = Phase.PLAY;
@@ -105,45 +106,6 @@ public class HeadsMinigame {
         pm.fill();
         pixel = new Texture(pm);
         pm.dispose();
-
-        // the soft black glow
-        int hs = 128;
-        Pixmap hp = new Pixmap(hs, hs, Pixmap.Format.RGBA8888);
-        float c = hs / 2f;
-        for (int y = 0; y < hs; y++) {
-            for (int x = 0; x < hs; x++) {
-                float d = Math.min(1f, (float) Math.sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c);
-                hp.setColor(0f, 0f, 0f, (float) Math.pow(1f - d, 1.2));
-                hp.drawPixel(x, y);
-            }
-        }
-        halo = new Texture(hp);
-        halo.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        hp.dispose();
-
-        // the faint lines: one white line in every 4
-        Pixmap sp = new Pixmap(1, 4, Pixmap.Format.RGBA8888);
-        sp.setColor(1f, 1f, 1f, 0.07f);
-        sp.drawPixel(0, 0);
-        scanlines = new Texture(sp);
-        scanlines.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-        scanlines.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat);
-        sp.dispose();
-
-        // the white noise: small pictures full of random grey dots, stretched over the screen (so the dots are big and blocky)
-        for (int i = 0; i < NOISE_FRAMES; i++) {
-            Pixmap np = new Pixmap(NOISE_W, NOISE_H, Pixmap.Format.RGBA8888);
-            for (int y = 0; y < NOISE_H; y++) {
-                for (int x = 0; x < NOISE_W; x++) {
-                    float g = MathUtils.random();
-                    np.setColor(g, g, g, 1f);
-                    np.drawPixel(x, y);
-                }
-            }
-            noise[i] = new Texture(np);
-            noise[i].setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-            np.dispose();
-        }
 
         for (int i = 0; i < cut.length; i++) {
             cut[i] = new Texture(Gdx.files.internal(CUT_FILES[i]), true);
@@ -179,7 +141,15 @@ public class HeadsMinigame {
     }
 
     public boolean isActive() { return active; }
-    public boolean isFast() { return elapsed >= FAST_AFTER; }
+
+    /** True in the intense part (from INTENSE_AFTER seconds). */
+    public boolean isFast() { return elapsed >= INTENSE_AFTER; }
+
+    /** 0 before RAMP_START, then slowly up to 1 at INTENSE_AFTER. */
+    private float ramp() {
+        return MathUtils.clamp((elapsed - RAMP_START) / (INTENSE_AFTER - RAMP_START), 0f, 1f);
+    }
+
     public float getElapsed() { return elapsed; }
     public Texture getScareTexture(int type) { return scare[type]; }
 
@@ -215,7 +185,7 @@ public class HeadsMinigame {
 
     private float scaleOf(Head h) {
         float p = MathUtils.clamp(h.age / h.limit, 0f, 1f);
-        return (0.8f + GROW * p * p) * h.size;   // a far face (size below 1) is smaller all the time
+        return (0.8f + GROW * p * p) * h.size * h.boost;   // far faces are smaller, late faces are bigger
     }
 
     private float heightOf(Head h) { return HEAD_H * scaleOf(h); }
@@ -262,17 +232,19 @@ public class HeadsMinigame {
 
         Head h = new Head();
         h.type = type;
-        h.limit = isFast() ? CLICK_TIME_FAST : CLICK_TIME;
+        h.limit = CLICK_TIME;
         h.rot = MathUtils.random(-9f, 9f);
         h.seed = MathUtils.random(100f);
         h.size = MathUtils.random() < FAR_CHANCE ? MathUtils.random(FAR_MIN, FAR_MAX) : 1f;   // sometimes small, like far away
-        // a spot that is not on top of another face
+        h.boost = 1f + RAMP_BIGGER * ramp() + (isFast() ? INTENSE_BIGGER : 0f);              // bigger and bigger later in the game
+        // a spot that is not on top of another face (bigger faces need more room)
+        float room = 0.8f + 0.2f * h.boost;
         for (int tries = 0; tries < 14; tries++) {
-            h.x = MathUtils.random(190f, Main.WORLD_WIDTH - 190f);
-            h.y = MathUtils.random(200f, Main.WORLD_HEIGHT - 200f);
+            h.x = MathUtils.random(190f * room, Main.WORLD_WIDTH - 190f * room);
+            h.y = MathUtils.random(200f * room, Main.WORLD_HEIGHT - 200f * room);
             boolean free = true;
             for (Head o : heads) {
-                if (o.dying < 0f && Math.abs(o.x - h.x) < 230f && Math.abs(o.y - h.y) < 210f) free = false;
+                if (o.dying < 0f && Math.abs(o.x - h.x) < 230f * room && Math.abs(o.y - h.y) < 210f * room) free = false;
             }
             if (free) break;
         }
@@ -281,9 +253,21 @@ public class HeadsMinigame {
     }
 
     private void spawnWave() {
+        float ramp = ramp();
+        float dbl = DOUBLE_CHANCE + 0.15f * ramp + (isFast() ? 0.10f : 0f);   // more and more double and triple waves
+        float tri = TRIPLE_CHANCE + 0.07f * ramp + (isFast() ? 0.05f : 0f);
         float r = MathUtils.random();
-        int count = r < TRIPLE_CHANCE ? 3 : (r < TRIPLE_CHANCE + DOUBLE_CHANCE ? 2 : 1);
+        int count = r < tri ? 3 : (r < tri + dbl ? 2 : 1);
         for (int i = 0; i < count && aliveCount() < MAX_HEADS; i++) spawnOne();
+    }
+
+    /** Seconds until the next wave: slowly shorter from RAMP_START, much shorter from INTENSE_AFTER. */
+    private float nextGap() {
+        if (isFast()) return MathUtils.random(GAP_MIN_INTENSE, GAP_MAX_INTENSE);
+        float ramp = ramp();
+        float lo = MathUtils.lerp(GAP_MIN, GAP_MIN_RAMP, ramp);
+        float hi = MathUtils.lerp(GAP_MAX, GAP_MAX_RAMP, ramp);
+        return MathUtils.random(lo, hi);
     }
 
     public void update(float delta, float mx, float my, boolean clicked) {
@@ -317,7 +301,7 @@ public class HeadsMinigame {
             spawnTimer -= delta;
             if (spawnTimer <= 0f) {
                 spawnWave();
-                spawnTimer = isFast() ? MathUtils.random(GAP_MIN_FAST, GAP_MAX_FAST) : MathUtils.random(GAP_MIN, GAP_MAX);
+                spawnTimer = nextGap();
             }
 
             // you survived
@@ -351,12 +335,9 @@ public class HeadsMinigame {
         if (!active) return;
         batch.begin();
 
-        // pitch black (it hides the room)
+        // pure black (it hides the room)
         batch.setColor(0f, 0f, 0f, darkAlpha);
         batch.draw(pixel, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
-
-        // the VHS noise (the faces are drawn after it, so they stay clear)
-        drawVhsNoise(batch);
 
         // far faces first, then the near ones on top of them
         for (int pass = 0; pass < 2; pass++) {
@@ -369,41 +350,16 @@ public class HeadsMinigame {
         batch.end();
     }
 
-    /** White noise like an old video tape: static, a bright band that rolls down, thin glitch lines, faint scan lines. */
-    private void drawVhsNoise(SpriteBatch batch) {
-        float W = Main.WORLD_WIDTH, H = Main.WORLD_HEIGHT;
-        float strength = NOISE_ALPHA * darkAlpha;
-
-        // 1. static: a random noise picture over the whole screen (flipped at random, so it never repeats)
-        Texture n = noise[MathUtils.random(NOISE_FRAMES - 1)];
-        batch.setColor(1f, 1f, 1f, strength * MathUtils.random(0.8f, 1.2f));
-        batch.draw(n, 0, 0, W, H, 0, 0, n.getWidth(), n.getHeight(), MathUtils.randomBoolean(), MathUtils.randomBoolean());
-
-        // 2. the tracking band: a stronger strip of noise that rolls down the screen again and again
-        float bandY = H - ((time * BAND_SPEED) % (H + BAND_H));
-        Texture n2 = noise[MathUtils.random(NOISE_FRAMES - 1)];
-        int srcH = Math.max(2, (int) (n2.getHeight() * BAND_H / H * 2f));
-        int srcY = MathUtils.random(n2.getHeight() - srcH);
-        batch.setColor(1f, 1f, 1f, Math.min(1f, strength * 2.2f));
-        batch.draw(n2, 0, bandY, W, BAND_H, 0, srcY, n2.getWidth(), srcH, false, false);
-        batch.setColor(1f, 1f, 1f, 0.14f * darkAlpha);
-        batch.draw(pixel, 0, bandY, W, 2f);
-
-        // 3. now and then a thin bright glitch line
-        if (MathUtils.random() < 0.07f) {
-            batch.setColor(1f, 1f, 1f, MathUtils.random(0.08f, 0.2f) * darkAlpha);
-            batch.draw(pixel, 0, MathUtils.random(H), W, MathUtils.random(2f, 5f));
-        }
-
-        // 4. faint horizontal scan lines
-        batch.setColor(1f, 1f, 1f, darkAlpha);
-        batch.draw(scanlines, 0, 0, W, H, 0, 0, 1, (int) H, false, false);
-    }
-
-    /** One face: its dark glow, then the face itself (dark, blinking red after a while, shaking when it is close or fast). */
+    /**
+     * One face: dark, blinking red after a while, shaking when it is close, and glitching.
+     * A glitch frame has a red and a cyan copy pushed apart, the face cut into pieces that slide sideways,
+     * bright blocks on top, and now and then the face flickers away for a moment.
+     */
     private void drawHead(SpriteBatch batch, Head h) {
         float p = MathUtils.clamp(h.age / h.limit, 0f, 1f);
         float urgency = MathUtils.clamp((p - 0.5f) / 0.5f, 0f, 1f);   // 0 for the first half of its time, 1 at the end
+        float ramp = ramp();
+        boolean intense = isFast();
 
         float w = widthOf(h), hh = heightOf(h);
         float alpha = MathUtils.clamp(h.age / FADE_IN, 0f, 1f);
@@ -415,21 +371,18 @@ public class HeadsMinigame {
         }
         alpha = MathUtils.clamp(alpha, 0f, 1f);
 
-        // it shakes more and more as it gets close. From FAST_AFTER it always shakes and jolts, fast.
-        float jitter = urgency * urgency * 9f;
+        // it shakes more and more as it gets close, and more from the ramp on. In the intense part it shakes and jolts all the time.
+        float jitter = urgency * urgency * 9f + RAMP_JITTER * ramp;
         float rot = h.rot;
-        if (isFast()) {
-            jitter = Math.max(jitter, FAST_JITTER) + urgency * 5f;
-            rot += MathUtils.random(-FAST_TILT, FAST_TILT);
+        if (intense) {
+            jitter = Math.max(jitter, INTENSE_JITTER) + urgency * 5f;
+            rot += MathUtils.random(-INTENSE_TILT, INTENSE_TILT);
             if (MathUtils.random() < JOLT_CHANCE) jitter += JOLT;   // a sudden jolt
         }
         jitter *= 0.6f + 0.4f * h.size;   // a far face moves a little less
         float x = h.x + MathUtils.random(-jitter, jitter);
         float y = h.y + MathUtils.random(-jitter, jitter);
-
-        // the dark glow behind the face: it pushes the noise away, so the face stays clear
-        batch.setColor(1f, 1f, 1f, 0.85f * alpha);
-        batch.draw(halo, x - w * shrink * 0.95f, y - hh * shrink * 0.8f, w * shrink * 1.9f, hh * shrink * 1.6f);
+        float fw = w * shrink, fh = hh * shrink;
 
         // the colour: dark, and red blinks once the face has been there for BLINK_AFTER seconds
         float dark = DARK_TINT * (h.size < 1f ? 0.8f : 1f);   // far faces are a bit darker
@@ -440,17 +393,81 @@ public class HeadsMinigame {
             if (on) { r = 1f; g = 0.1f; b = 0.1f; }
         }
 
-        batch.setColor(r, g, b, alpha);
         Texture t = cut[h.type];
-        batch.draw(t, x - w * shrink / 2f, y - hh * shrink / 2f, w * shrink / 2f, hh * shrink / 2f,
-            w * shrink, hh * shrink, 1f, 1f, rot, 0, 0, t.getWidth(), t.getHeight(), false, false);
+
+        // does the face glitch in this frame? It happens more when it is close, and more and more later in the game.
+        float chance = GLITCH_BASE + 0.35f * urgency + 0.25f * ramp + (intense ? 0.30f : 0f);
+        if (MathUtils.random() >= Math.min(0.95f, chance)) {
+            batch.setColor(r, g, b, alpha);
+            drawStrips(batch, t, x, y, fw, fh, rot, false);
+            return;
+        }
+
+        float power = 1f + ramp + (intense ? 1f : 0f);   // 1 at the start, 2 at the end of the ramp, 3 in the intense part
+
+        // 1. a red copy and a cyan copy, pushed apart
+        float split = MathUtils.random(3f, 8f) * power;
+        batch.setColor(1f, 0.1f, 0.1f, 0.55f * alpha);
+        drawStrips(batch, t, x - split, y + MathUtils.random(-2f, 2f), fw, fh, rot, false);
+        batch.setColor(0.1f, 1f, 1f, 0.55f * alpha);
+        drawStrips(batch, t, x + split, y + MathUtils.random(-2f, 2f), fw, fh, rot, false);
+
+        // 2. the face itself, cut into pieces: some of them slide sideways (it sometimes flickers away for a moment)
+        if (MathUtils.random() >= 0.08f * power) {
+            java.util.Arrays.fill(stripShift, 0f);
+            int moved = MathUtils.random(1, 2 + (int) power);
+            for (int i = 0; i < moved; i++) {
+                int s = MathUtils.random(STRIPS - 1);
+                stripShift[s] = MathUtils.random(-1f, 1f) * MathUtils.random(10f, 28f) * power * (fw / 220f);
+            }
+            batch.setColor(r, g, b, alpha);
+            drawStrips(batch, t, x, y, fw, fh, rot, true);
+        }
+
+        // 3. bright blocks and lines on top of the face (the broken picture)
+        int blocks = MathUtils.random(1, 2 + (int) power);
+        for (int i = 0; i < blocks; i++) {
+            int c = MathUtils.random(3);
+            if (c == 0) batch.setColor(0.1f, 1f, 1f, MathUtils.random(0.5f, 0.9f) * alpha);
+            else if (c == 1) batch.setColor(1f, 0.1f, 0.8f, MathUtils.random(0.5f, 0.9f) * alpha);
+            else if (c == 2) batch.setColor(1f, 1f, 1f, MathUtils.random(0.4f, 0.8f) * alpha);
+            else batch.setColor(1f, 0.05f, 0.05f, MathUtils.random(0.5f, 0.9f) * alpha);
+            float bw = MathUtils.random(fw * 0.15f, fw * 0.6f);
+            float bh = MathUtils.random(3f, 14f);
+            batch.draw(pixel, x + MathUtils.random(-fw * 0.45f, fw * 0.45f) - bw / 2f,
+                y + MathUtils.random(-fh * 0.45f, fh * 0.45f), bw, bh);
+        }
+        if (MathUtils.random() < 0.35f) {   // a thin bright line right through the face
+            batch.setColor(1f, 1f, 1f, MathUtils.random(0.2f, 0.45f) * alpha);
+            batch.draw(pixel, x - fw / 2f, y + MathUtils.random(-fh / 2f, fh / 2f), fw, MathUtils.random(1.5f, 3.5f));
+        }
+    }
+
+    /**
+     * Draws the face. cutUp = false: in one piece. cutUp = true: in STRIPS horizontal pieces, each one moved sideways
+     * by stripShift[i] (all pieces turn together around the middle of the face, so the tilt stays right).
+     */
+    private void drawStrips(SpriteBatch batch, Texture t, float cx, float cy, float w, float h, float rot, boolean cutUp) {
+        if (!cutUp) {
+            batch.draw(t, cx - w / 2f, cy - h / 2f, w / 2f, h / 2f, w, h, 1f, 1f, rot,
+                0, 0, t.getWidth(), t.getHeight(), false, false);
+            return;
+        }
+        int srcH = t.getHeight() / STRIPS;
+        float stripH = h / STRIPS;
+        for (int i = 0; i < STRIPS; i++) {
+            float sy = cy + h / 2f - (i + 1) * stripH;           // the bottom of this piece (piece 0 is the top of the face)
+            float sx = cx - w / 2f + stripShift[i];
+            int srcY = i * srcH;
+            int thisH = (i == STRIPS - 1) ? t.getHeight() - srcY : srcH;   // the last piece takes the rest
+            // the turning point is the middle of the whole face (relative to this piece)
+            batch.draw(t, sx, sy, (cx - sx), (cy - sy), w, stripH + 1.2f, 1f, 1f, rot,
+                0, srcY, t.getWidth(), thisH, false, false);
+        }
     }
 
     public void dispose() {
         pixel.dispose();
-        halo.dispose();
-        scanlines.dispose();
-        for (Texture t : noise) if (t != null) t.dispose();
         for (Texture t : cut) if (t != null) t.dispose();
         for (Texture t : scare) if (t != null) t.dispose();
     }

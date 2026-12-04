@@ -199,7 +199,10 @@ public class GameScreen implements Screen {
         "It doesn't fit! Check the shape."
     };
 
+    private final Tutorial tutorial = new Tutorial();   // the "?" help button and its slides
+    private String tutorialRoomId = "";                  // the room last frame (moving rooms counts as activity)
     private boolean gameOver = false;
+    private int failedTask = 0;   // the task you were doing when the jumpscare started (picks the picture of the fail screen)
     private float gameOverTimer = 0f;
     private String gameOverTitle = "THE POWER CAME BACK";
     private String gameOverText = "You lost.";
@@ -532,6 +535,7 @@ public class GameScreen implements Screen {
         game.audio.setHeartbeat(0f);
         game.audio.setTimerHeartbeat(0f, 0f);
         gameOver = true;
+        failedTask = currentTask;
         gameOverTimer = 0f;
         gameOverTitle = title;
         gameOverText = text;
@@ -832,7 +836,9 @@ public class GameScreen implements Screen {
         game.muteKeyEnabled = !doorGame.isActive();   // M (mute) is also one of the letters of the door minigame: do not mute then
         // ESC closes the minigame or the drawer first, otherwise goes back to the menu
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            if (medkitGame.isActive()) {
+            if (tutorial.isOpen()) {
+                tutorial.close();
+            } else if (medkitGame.isActive()) {
                 medkitGame.close();
             } else if (towelGame.isActive()) {
                 towelGame.close();
@@ -857,6 +863,29 @@ public class GameScreen implements Screen {
         if (gameOver) {
             renderGameOver(delta);
             return;
+        }
+
+        // the help guide: the "?" button (it lights up when you do nothing for 15 seconds) and the slides
+        viewport.apply();
+        Vector2 tutMouse = viewport.unproject(new Vector2(Gdx.input.getX(), Gdx.input.getY()));
+        boolean tutJustOpened = false;
+        if (!tutorial.isOpen()) {
+            boolean activity = Gdx.input.isTouched() || Gdx.input.isKeyJustPressed(Input.Keys.ANY_KEY)
+                || !current.getId().equals(tutorialRoomId);
+            tutorialRoomId = current.getId();
+            tutorial.updateIdle(delta, activity);
+            if (!survived && !fadingOut && Gdx.input.justTouched() && tutorial.buttonContains(tutMouse.x, tutMouse.y)) {
+                tutorial.open(tutorialSlideForContext());
+                tutJustOpened = true;
+            }
+        }
+        if (tutorial.isOpen()) {   // the game stands still while the slides are open
+            if (!tutJustOpened) tutorial.handleInput(tutMouse.x, tutMouse.y, Gdx.input.justTouched());
+            if (tutorial.isOpen()) {
+                tutorial.update(delta);
+                tutorial.render(game, viewport.getCamera().combined, tutMouse.x, tutMouse.y);
+                return;
+            }
         }
 
         time += delta;
@@ -1402,6 +1431,24 @@ public class GameScreen implements Screen {
         dialogue.render(game.batch, game.font);
         game.font.setColor(Color.WHITE);
         game.batch.end();
+
+        // the "?" help button (top-right) and, while the mouse is on it, a picture of the game for the pop-up's background
+        tutorial.drawButton(game, viewport.getCamera().combined, mouse.x, mouse.y, time);
+        tutorial.captureIfHovering(mouse.x, mouse.y, delta, viewport.getScreenX(), viewport.getScreenY(),
+            viewport.getScreenWidth(), viewport.getScreenHeight());
+    }
+
+    /** The tutorial slide that fits what the player is doing: the minigame that is open, otherwise the first slide. */
+    private int tutorialSlideForContext() {
+        if (minigame.isActive()) return Tutorial.WINDOWS;
+        if (leakGame.isActive()) return Tutorial.LEAKS;
+        if (unplugGame.isActive()) return Tutorial.UNPLUG;
+        if (doorGame.isActive()) return Tutorial.DOORS;
+        if (towelGame.isActive()) return Tutorial.RAIN;
+        if (medkitGame.isActive()) return Tutorial.MEDKIT;
+        if (headsGame.isActive()) return Tutorial.STORAGE;
+        if (drawers.isOpen()) return currentTask == 6 ? Tutorial.MATERIALS : Tutorial.FLASHLIGHT;
+        return Tutorial.NAVIGATE;
     }
 
     /**
@@ -1463,6 +1510,12 @@ public class GameScreen implements Screen {
             return;
         }
 
+        // lost: no "IT FOUND YOU" screen, straight to the fail loading screen (the picture + tip, then the main menu)
+        if (!victory) {
+            game.setScreen(new FailScreen(game, failedTask));
+            return;
+        }
+
         gameOverTimer += delta;
 
         ScreenUtils.clear(0, 0, 0, 1);
@@ -1487,7 +1540,7 @@ public class GameScreen implements Screen {
         if (gameOverTimer > 1f) {
             game.font.getData().setScale(1.5f);
             game.font.setColor(0.7f, 0.7f, 0.7f, 1f);
-            String again = victory ? "Click to play again   |   ESC = menu" : "Click to try again   |   ESC = menu";
+            String again = victory ? "Click to play again   |   ESC = menu" : "Click to continue   |   ESC = menu";
             layout.setText(game.font, again);
             game.font.draw(game.batch, again, (Main.WORLD_WIDTH - layout.width) / 2f, 290f);
         }
@@ -1497,7 +1550,8 @@ public class GameScreen implements Screen {
         game.batch.end();
 
         if (gameOverTimer > 1f && Gdx.input.justTouched()) {
-            game.setScreen(new OpeningScene(game));
+            if (victory) game.setScreen(new OpeningScene(game));
+            else game.setScreen(new FailScreen(game, failedTask));   // how you died + a safety tip, then the main menu
         }
     }
 
@@ -1772,6 +1826,7 @@ public class GameScreen implements Screen {
         medkitGame.dispose();
         headsGame.dispose();
         jumpscare.dispose();
+        tutorial.dispose();
         shapes.dispose();
     }
 }

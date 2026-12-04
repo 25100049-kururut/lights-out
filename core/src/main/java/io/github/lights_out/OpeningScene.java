@@ -20,6 +20,7 @@ public class OpeningScene implements Screen {
         final String speaker, text;
         final int mode;
         final String voice;   // a sound that is spoken when the line starts (null = none)
+        String cutscene;      // a cutscene picture shown instead of the room (null = normal room picture)
         Line(String speaker, String text, int mode) {
             this(speaker, text, mode, null);
         }
@@ -28,6 +29,11 @@ public class OpeningScene implements Screen {
             this.text = text;
             this.mode = mode;
             this.voice = voice;
+        }
+        /** Shows this cutscene picture while the line is on screen. */
+        Line cut(String file) {
+            this.cutscene = file;
+            return this;
         }
     }
 
@@ -41,17 +47,33 @@ public class OpeningScene implements Screen {
     private final ShapeRenderer shapes = new ShapeRenderer();
     private final GlyphLayout layout = new GlyphLayout();
 
+    private static final String CUT_1 = "starting_cutscene_1.png";   // shown at the start of the game
+    private static final String CUT_2 = "starting_cutscene_2.png";   // shown after the black screen, until the last opening line
+
     private final Line[] lines = {
-        new Line("Radio", "...Typhoon signal number 3 has been raised over Central Visayas...", 0, "sfx_typhoon_signal"),
-        new Line("You", "Just one more match, then I'll eat.", 0),
-        new Line("Radio", "...prepare emergency kits and keep a flashlight within reach...", 0, "sfx_emergency_kits"),
-        new Line("You", "Ugh, it's raining again.", 0),
-        new Line("You", "Last enemy. I'm so close to winning...", 0),
+        new Line("Radio", "...Typhoon signal number 3 has been raised over Central Visayas...", 0, "sfx_typhoon_signal").cut(CUT_1),
+        new Line("You", "Just one more match, then I'll eat.", 0).cut(CUT_1),
+        new Line("Radio", "...prepare emergency kits and keep a flashlight within reach...", 0, "sfx_emergency_kits").cut(CUT_1),
+        new Line("You", "Ugh, it's raining again.", 0).cut(CUT_1),
+        new Line("You", "Last enemy. I'm so close to winning...", 0).cut(CUT_1),
         new Line("", "The lights go out.", 1),
-        new Line("You", "No, no, no! I was about to win!", 2),
-        new Line("You", "Was that a brownout? The radio said something about a typhoon...", 2),
-        new Line("You", "It's so dark. I need to find the flashlight... maybe in the kitchen.", 2)
+        new Line("You", "No, no, no! I was about to win!", 2).cut(CUT_2),
+        new Line("You", "Was that a brownout? The radio said something about a typhoon...", 2).cut(CUT_2),
+        new Line("You", "It's so dark. I need to find the flashlight... maybe in the kitchen.", 2).cut(CUT_2)
     };
+
+    // the cutscene pictures, loaded once (file name -> texture)
+    private final java.util.Map<String, Texture> cutscenes = new java.util.HashMap<>();
+
+    private Texture cutsceneTexture(String file) {
+        Texture t = cutscenes.get(file);
+        if (t == null) {
+            t = new Texture(Gdx.files.internal(file), true);
+            t.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+            cutscenes.put(file, t);
+        }
+        return t;
+    }
 
     private final Lightning lightning;   // flashes (with their sound) while the storm rages
 
@@ -133,6 +155,10 @@ public class OpeningScene implements Screen {
         // lights on: colored picture. After the black screen: the gray picture, already dark like in the game.
         float b = line.mode == 0 ? 1f : (line.mode == 1 ? 0f : DARK_ROOM_BRIGHTNESS);
         Texture background = line.mode == 2 ? bedroomDark : bedroom;
+        if (line.cutscene != null) {           // a cutscene picture replaces the room (already drawn dark, so full brightness)
+            background = cutsceneTexture(line.cutscene);
+            b = 1f;
+        }
         game.batch.begin();
         game.batch.setColor(b, b, b, 1f);
         game.batch.draw(background, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
@@ -140,7 +166,7 @@ public class OpeningScene implements Screen {
         game.batch.end();
 
         // lightning flashes (with their sound), but not during the brownout itself
-        lightning.setEnabled(line.mode != 1);
+        lightning.setEnabled(line.mode != 1 && line.cutscene == null);   // the cutscene pictures have their own lighting
         lightning.update(delta);
         lightning.draw(shapes, 0.45f);
 
@@ -194,6 +220,8 @@ public class OpeningScene implements Screen {
     public void dispose() {
         bedroom.dispose();
         bedroomDark.dispose();
+        for (Texture t : cutscenes.values()) t.dispose();
+        cutscenes.clear();
         shapes.dispose();
     }
 }

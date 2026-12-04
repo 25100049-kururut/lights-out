@@ -175,8 +175,8 @@ public class GameScreen implements Screen {
     // (kitchen drawer 1, kitchen drawer 2, bottom kitchen drawer left, bottom kitchen drawer right,
     //  top kitchen cabinet 1 (left), top kitchen cabinet 2 (right), living drawer)
     private static final String[] BOX_ROOM = {"kitchen", "kitchen", "kitchen", "kitchen", "kitchen", "kitchen", "living"};
-    private static final float[] BOX_MARK_X = {454f, 593f, 459f, 590f, 579f, 728f, 783f};
-    private static final float[] BOX_MARK_Y = {388f, 388f, 312f, 312f, 578f, 578f, 352f};
+    private static final float[] BOX_MARK_X = {454f, 593f, 459f, 590f, 579f, 728f, 979f};
+    private static final float[] BOX_MARK_Y = {388f, 388f, 312f, 312f, 578f, 578f, 281f};
 
     // The box of matches lying on the kitchen table: centre x, centre y, width, height, tilt (world units / degrees)
     private static final int MATCH_INDEX = MedkitMinigame.indexOf("matches");
@@ -337,7 +337,8 @@ public class GameScreen implements Screen {
         living.setOpenWindowTexturePath(3, "livingroom_both_ow_with_leak.png");      // both windows are open
         living.setLeakUntilTask(3);   // with-leak pictures from the storm until the rain water task (3) is finished
         living.addHotspot(Hotspot.fromImage(2230, 500, 2570, 1300, "bedroom", 2576f, 1449f));
-        living.addHotspot(Hotspot.actionFromImage(1390, 725, 1760, 775, "drawer6", 2576f, 1449f));   // the drawer of the little table
+        // the drawer under the TV (it holds the gauze and the John Pork frame). The drawer under the fan has no click area any more.
+        living.addHotspot(Hotspot.actionFromImage(1895, 845, 2045, 945, "drawer6", 2576f, 1449f));
         living.setLeftTarget("kitchen");
         addRoom(living);
 

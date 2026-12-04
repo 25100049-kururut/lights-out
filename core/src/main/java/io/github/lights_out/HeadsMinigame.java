@@ -31,10 +31,10 @@ public class HeadsMinigame {
     private static final int MAX_HEADS = 3;            // never more than this many faces at once
 
     // When faces come
-    private static final float FIRST_DELAY = 4.5f;     // quiet dark before the first face
-    private static final float GAP_MIN = 2.4f, GAP_MAX = 4.0f;                    // seconds between waves at the start
-    private static final float GAP_MIN_RAMP = 1.2f, GAP_MAX_RAMP = 2.1f;          // ... when the ramp has finished (at INTENSE_AFTER)
-    private static final float GAP_MIN_INTENSE = 0.8f, GAP_MAX_INTENSE = 1.5f;    // ... in the intense part
+    private static final float FIRST_DELAY = 3.0f;     // quiet dark before the first face
+    private static final float GAP_MIN = 1.6f, GAP_MAX = 2.8f;                    // seconds between waves at the start
+    private static final float GAP_MIN_RAMP = 0.9f, GAP_MAX_RAMP = 1.5f;          // ... when the ramp has finished (at INTENSE_AFTER)
+    private static final float GAP_MIN_INTENSE = 0.55f, GAP_MAX_INTENSE = 1.0f;    // ... in the intense part
     private static final float DOUBLE_CHANCE = 0.30f;  // chance that a wave brings two faces together (it grows with the ramp)
     private static final float TRIPLE_CHANCE = 0.08f;  // ... or three
 
@@ -43,7 +43,7 @@ public class HeadsMinigame {
     private static final float GROW = 0.55f;           // how much bigger it gets by the end of its time (0.55 = 55%)
     private static final float RAMP_BIGGER = 0.28f;    // by INTENSE_AFTER the new faces are this much bigger (0.28 = 28%)
     private static final float INTENSE_BIGGER = 0.12f; // ... and this much more in the intense part
-    private static final float FADE_IN = 0.45f;        // seconds a face takes to fade in
+    private static final float FADE_IN = 0.25f;        // seconds a face takes to fade in
     private static final float END_FADE = 2.0f;        // seconds the darkness takes to lift when you made it
     private static final float DARK_TINT = 0.42f;      // how dark a face is (1 = the picture as it is, 0 = black)
     private static final float BLINK_AFTER = 2f;       // seconds after it appeared, then the face blinks red

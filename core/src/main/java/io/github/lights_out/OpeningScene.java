@@ -77,6 +77,19 @@ public class OpeningScene implements Screen {
 
     private final Lightning lightning;   // flashes (with their sound) while the storm rages
 
+    // the music of the scene (opening_music.ogg)
+    private static final float MUSIC_FAINT = 0.18f;      // how loud it is at the start: faint
+    private static final float MUSIC_LOUDER = 0.42f;     // how loud it is after the lights go out: a bit louder
+    private static final float MUSIC_FADE_IN = 2.0f;     // seconds it takes to fade in at the very start
+    private static final float MUSIC_LOUDER_TIME = 1.5f; // seconds it takes to get louder when the lights go out
+    private static final float MUSIC_FADE_OUT = 2.5f;    // seconds it takes to fade out (slowly) when the screen goes black
+
+    // the quick fade to black after the last line, and the fade in of the bedroom
+    private static final float LEAVE_FADE = 0.7f;        // seconds the screen takes to fade to black
+    private static final float GAME_FADE_IN = 0.9f;      // seconds the bedroom takes to fade in
+    private boolean leaving = false;                     // the last line was clicked: the fade to black is happening
+    private float leaveTimer = 0f;
+
     private int index = 0;
     private boolean firstVoicePlayed = false;   // the voice of the very first line starts a moment after the scene fades in
     private float firstVoiceDelay = 0f;     // no delay: the voice starts together with the text
@@ -94,6 +107,7 @@ public class OpeningScene implements Screen {
         game.audio.setMusic(0.3f, 0f);          // soft, wrong-sounding music box
         game.audio.setHorrorEvents(false);
         game.audio.setHeartbeat(0f);
+        game.audio.startOpeningMusic(MUSIC_FAINT, MUSIC_FADE_IN);   // the music starts faint
     }
 
     /** Called when a new line starts: the sound follows the mood of the scene. */
@@ -109,6 +123,7 @@ public class OpeningScene implements Screen {
             game.audio.thunder(0.9f);
             game.audio.setMood(0.72f, 0f, 0f);
             game.audio.setMusic(0f, 0f);        // the music dies with the lights
+            game.audio.setOpeningMusicVolume(MUSIC_LOUDER, MUSIC_LOUDER_TIME);   // ...but the opening music gets a bit louder
         } else if (mode == 2) {                // dark room: the storm gets a little louder
             game.audio.setMood(0.8f, 0f, 0f);
             game.audio.setMusic(0f, 0.45f);     // tense horror music creeps in
@@ -132,7 +147,7 @@ public class OpeningScene implements Screen {
         boolean finishedTyping = visible >= line.text.length();
 
         // click or SPACE: finish the line, or go to the next one
-        if (Gdx.input.justTouched() || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
+        if (!leaving && (Gdx.input.justTouched() || Gdx.input.isKeyJustPressed(Input.Keys.SPACE))) {
             if (!finishedTyping) {
                 charTimer = 9999f;
             } else if (index < lines.length - 1) {
@@ -141,8 +156,11 @@ public class OpeningScene implements Screen {
                 onLineChanged();
                 return;
             } else {
-                game.setScreen(new GameScreen(game, 0));
-                return;
+                // the last line: not an instant cut. The screen fades to black, and the music fades out slowly.
+                leaving = true;
+                leaveTimer = 0f;
+                game.audio.stopVoice();
+                game.audio.fadeOutOpeningMusic(MUSIC_FADE_OUT);
             }
         }
 
@@ -166,7 +184,7 @@ public class OpeningScene implements Screen {
         game.batch.end();
 
         // lightning flashes (with their sound), but not during the brownout itself
-        lightning.setEnabled(line.mode != 1 && line.cutscene == null);   // the cutscene pictures have their own lighting
+        lightning.setEnabled(!leaving && line.mode != 1 && line.cutscene == null);   // the cutscene pictures have their own lighting
         lightning.update(delta);
         lightning.draw(shapes, 0.45f);
 
@@ -203,6 +221,23 @@ public class OpeningScene implements Screen {
         font.getData().setScale(1f);
         font.setColor(Color.WHITE);
         game.batch.end();
+
+        // the quick fade to black (over everything). When it is black, the game starts and the bedroom fades in.
+        if (leaving) {
+            leaveTimer += delta;
+            float k = Math.min(1f, leaveTimer / LEAVE_FADE);
+            float black = k * k * (3f - 2f * k);   // smooth start and end
+            Gdx.gl.glEnable(GL20.GL_BLEND);
+            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+            shapes.begin(ShapeRenderer.ShapeType.Filled);
+            shapes.setColor(0f, 0f, 0f, black);
+            shapes.rect(0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
+            shapes.end();
+            if (leaveTimer >= LEAVE_FADE) {
+                game.fadeFromBlack(GAME_FADE_IN);
+                game.setScreen(new GameScreen(game, 0));
+            }
+        }
     }
 
     @Override public void resize(int width, int height) { viewport.update(width, height, true); }

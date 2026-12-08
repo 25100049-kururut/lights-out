@@ -77,6 +77,15 @@ public class SoundManager {
     private float horrorVolume = 0f;
     private boolean horrorWanted = false;
 
+    // The music of the opening scene (the bedroom at the start of the game). The scene chooses how loud it is:
+    // faint at first, a bit louder after the lights go out, and a slow fade out when the screen fades to black.
+    private static final String[] OPENING_FILES = {"opening_music.ogg", "opening_music.mp3"};   // the first one that exists is used
+    private Music opening = null;
+    private boolean openingOn = false;
+    private float openingVolume = 0f;    // volume right now (0 to 1)
+    private float openingTarget = 0f;    // the volume it is gliding to
+    private float openingRate = 0.5f;    // how fast it glides (volume per second)
+
     private float heartIntensity = 0f;   // 0 = no heartbeat, 1 = fast and loud
     private float heartTimer = 0f;
 
@@ -99,6 +108,18 @@ public class SoundManager {
                 horror.setVolume(0f);
                 break;
             }
+        }
+        for (String f : OPENING_FILES) {
+            if (Gdx.files.internal(f).exists()) {
+                opening = Gdx.audio.newMusic(Gdx.files.internal(f));
+                opening.setLooping(true);   // (the scene can take longer than the song)
+                opening.setVolume(0f);
+                break;
+            }
+        }
+        if (opening == null) {
+            missing++;
+            Gdx.app.error("SoundManager", "Missing sound file: opening_music.ogg (the music of the opening scene)");
         }
         if (horror == null) {
             missing++;
@@ -150,6 +171,30 @@ public class SoundManager {
         if (!MUSIC_ENABLED) return;
         target[1] = MathUtils.clamp(calm, 0f, 1f);
         target[2] = MathUtils.clamp(tense, 0f, 1f);
+    }
+
+    /** The opening music starts from the beginning and fades in to this volume (0 to 1) in fadeInSeconds. */
+    public void startOpeningMusic(float volume, float fadeInSeconds) {
+        if (opening == null) return;
+        opening.stop();
+        opening.setVolume(0f);
+        openingOn = true;
+        openingVolume = 0f;
+        openingTarget = MathUtils.clamp(volume, 0f, 1f);
+        openingRate = openingTarget / Math.max(0.1f, fadeInSeconds);
+        opening.play();
+    }
+
+    /** The opening music glides to a new volume (0 to 1) in this many seconds (for example: louder after the lights go out). */
+    public void setOpeningMusicVolume(float volume, float seconds) {
+        openingTarget = MathUtils.clamp(volume, 0f, 1f);
+        openingRate = Math.abs(openingTarget - openingVolume) / Math.max(0.1f, seconds);
+    }
+
+    /** The opening music fades out to nothing in this many seconds, and then stops. (It keeps fading after the screen changes.) */
+    public void fadeOutOpeningMusic(float seconds) {
+        openingTarget = 0f;
+        openingRate = openingVolume / Math.max(0.1f, seconds);
     }
 
     /** Task 8: the horror music fades in and plays (it loops) until stopHorrorMusic() is called. */
@@ -271,6 +316,19 @@ public class SoundManager {
             if (loops[i] != null) loops[i].setVolume(volume[i] * LOOP_MAX[i] * master);
         }
 
+        // the music of the opening scene: glides to the volume the scene asked for
+        if (opening != null && openingOn) {
+            if (openingVolume < openingTarget) openingVolume = Math.min(openingTarget, openingVolume + openingRate * delta);
+            else if (openingVolume > openingTarget) openingVolume = Math.max(openingTarget, openingVolume - openingRate * delta);
+            if (openingTarget == 0f && openingVolume == 0f) {   // faded out completely
+                opening.stop();
+                openingOn = false;
+            } else {
+                if (!opening.isPlaying()) opening.play();       // (this also starts it again if it ever stops by itself)
+                opening.setVolume(openingVolume * master);
+            }
+        }
+
         // the horror music of task 8: fades in, plays, fades out
         if (horror != null) {
             if (horrorWanted) {
@@ -311,6 +369,7 @@ public class SoundManager {
     public void dispose() {
         for (Music m : loops) if (m != null) m.dispose();
         if (horror != null) horror.dispose();
+        if (opening != null) opening.dispose();
         for (Sound s : thunders) if (s != null) s.dispose();
         for (Sound s : effects.values()) s.dispose();
     }

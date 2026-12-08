@@ -134,6 +134,7 @@ public class GameScreen implements Screen {
 
     private final LeakMinigame leakGame = new LeakMinigame();
     private final Array<Leak> leaks = new Array<>();
+    private WallPlugs wallPlugs;   // the plugs and cords you can see in the rooms (they come out of the outlet when a device is unplugged)
     private final LeakDrips leakDrips = new LeakDrips();   // drops falling from the ceiling onto the puddles (and into the buckets)
 
     private final UnplugMinigame unplugGame = new UnplugMinigame();
@@ -401,15 +402,20 @@ public class GameScreen implements Screen {
         // The devices to unplug: room, name, x, y, width, height (the click area on the device).
         // setOutlet(x, y, width, height) adds a click area on the wall outlet it is plugged into.
         Device computer = new Device("bedroom", "computer", 1086, 320, 148, 100);
-        computer.setOutlet(868, 296, 42, 26);
+        computer.setOutlet(864, 292, 48, 34);   // the plug and outlet on the wall: clicking them works like clicking the computer
         devices.add(computer);
 
-        devices.add(new Device("living", "TV", 966, 283, 87, 152));
-        devices.add(new Device("living", "fan", 670, 376, 70, 116));
+        Device tv = new Device("living", "TV", 966, 283, 87, 152);
+        tv.setOutlet(1046, 254, 50, 58);         // the TV's plug and outlet
+        devices.add(tv);
+        Device livingFan = new Device("living", "fan", 670, 376, 70, 116);
+        livingFan.setOutlet(636, 322, 38, 36);   // the fan's plug and outlet (on the wall behind the table)
+        devices.add(livingFan);
 
         Device kitchenFan = new Device("kitchen", "fan", 134, 179, 109, 297);
         kitchenFan.setOutlet(45, 200, 83, 46);
         devices.add(kitchenFan);
+        wallPlugs = new WallPlugs(devices);
 
         // The main doors to lock: room, name, then the click area in the 1920x953 room picture
         doors.add(MainDoor.fromImage("living", "front door", 400, 388, 665, 740, 2576f, 1449f));
@@ -907,11 +913,12 @@ public class GameScreen implements Screen {
         dialogue.update(delta);
         drawers.update(delta);
         minigame.update(delta);
-        leakGame.update(delta, mouse.x);
+        leakGame.update(delta, mouse.x, mouse.y);
         // the ceiling drips: onto the puddle while the picture shows it, into the bucket once the leak is stopped (the leak keeps dripping)
         boolean puddleShown = currentTask >= 2
             || (current.getLeakUntilTask() >= 0 && windowsActive && currentTask < current.getLeakUntilTask());
-        leakDrips.update(delta, leaks, current.getId(), puddleShown, currentTask >= 2);
+        if (!leakGame.isActive()) leakDrips.update(delta, leaks, current.getId(), puddleShown, currentTask >= 2);   // the ceiling drips wait while you play the minigame
+        wallPlugs.update(delta);
         unplugGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
         medkitGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
         headsGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched());
@@ -1314,7 +1321,8 @@ public class GameScreen implements Screen {
                 else if (current.getLeakTexture() == null) leakGame.drawPuddle(game.batch, l, b, time);   // (a room with a leak picture already shows its puddle)
             }
         }
-        leakDrips.render(game.batch, b);   // the drops from the ceiling
+        wallPlugs.render(game.batch, current.getId(), b);   // the outlets, plugs and cords of the devices
+        if (!leakGame.isActive()) leakDrips.render(game.batch, b);   // the drops from the ceiling (hidden during the leak minigame, so they are not mistaken for its drops)
 
         // task 6 scare: the figure standing in the doorway of storage room 2
         if (ghostTimer >= 0f && current.getId().equals("storage2")) {
@@ -1838,6 +1846,7 @@ public class GameScreen implements Screen {
         minigame.dispose();
         leakGame.dispose();
         leakDrips.dispose();
+        wallPlugs.dispose();
         unplugGame.dispose();
         doorGame.dispose();
         towelGame.dispose();

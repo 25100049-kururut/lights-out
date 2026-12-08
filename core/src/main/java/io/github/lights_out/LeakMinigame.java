@@ -13,11 +13,9 @@ import com.badlogic.gdx.utils.Array;
 public class LeakMinigame {
     public static final int CATCHES_NEEDED = 10;   // drops to catch for one puddle
 
-    // Play area (world units)
-    private static final float FIELD_X0 = 250f, FIELD_X1 = 1030f;
-    private static final float FLOOR_Y = 170f;     // where the bucket stands and drops splash
-    private static final float DRIP_Y = 600f;      // where drops start (the ceiling)
-    private static final float[] DRIP_X = {330f, 480f, 640f, 800f, 950f};
+    // The whole screen is the play area: drops fall from the top edge (the roof) at random places,
+    // the bucket can go anywhere, and a drop only counts as a mistake when it falls out of the bottom of the screen.
+    private static final float SIDE_MARGIN = 50f;  // drops never start closer than this to the left and right edges
     private static final float[] DROP_HEIGHT = {64f, 60f, 52f, 48f, 40f, 36f, 34f, 30f}; // size of water_drop_1 ... 8
 
     // Bucket
@@ -27,11 +25,16 @@ public class LeakMinigame {
     private static final float BODY_HALF = 0.46f;      // half width of the whole bucket
 
     // Difficulty
-    private static final float BASE_SPEED = 200f;      // how fast the first drops fall
-    private static final float SPEED_PER_CATCH = 18f;  // drops fall this much faster after every catch
-    private static final float START_SPAWN = 1.0f;     // seconds between drops at the start
-    private static final float MIN_SPAWN = 0.6f;       // fastest rate of new drops
-    private static final float SPAWN_FASTER = 0.02f;   // new drops come this much sooner after every catch
+    private static final float BASE_SPEED = 280f;      // how fast the first drops fall
+    private static final float SPEED_PER_CATCH = 14f;  // drops fall this much faster after every catch
+    private static final float MAX_SPEED = 600f;       // no drop is faster than this
+    private static final float FAST_CHANCE = 0.30f;    // share of the drops that are FAST ones...
+    private static final float FAST_CHANCE_PER_CATCH = 0.02f;   // ... it grows after every catch
+    private static final float FAST_CHANCE_MAX = 0.5f;
+    private static final float FAST_MIN = 1.4f, FAST_MAX = 1.8f;   // a fast drop is this many times faster than a normal one
+    private static final float START_SPAWN = 1.1f;     // seconds between drops at the start
+    private static final float MIN_SPAWN = 0.65f;      // fastest rate of new drops
+    private static final float SPAWN_FASTER = 0.04f;   // new drops come this much sooner after every catch
 
     private static final float FLASH_TIME = 0.4f;      // red flash after a miss
     private static final float FINISH_DELAY = 1.3f;    // pause after the last catch
@@ -40,6 +43,7 @@ public class LeakMinigame {
         Texture tex;
         float x, y, w, h, speed;   // y = the bottom of the drop
         boolean passed;
+        boolean fast;
     }
 
     private static class Splash {
@@ -49,6 +53,8 @@ public class LeakMinigame {
     private final Texture pixel;
     private final Texture bucket;
     private final Texture puddle;
+    private final Texture glow;   // a soft light around the drops, so they can be seen against the dark room
+    private final Texture whiteGlow;   // a big faint white light behind the whole game
     private final Texture[] drops = new Texture[8];
     private final GlyphLayout layout = new GlyphLayout();
     private final Array<Drop> falling = new Array<>();
@@ -61,8 +67,10 @@ public class LeakMinigame {
 
     private int caught = 0;
     private float spawnTimer = 0f;
-    private float bucketX = (FIELD_X0 + FIELD_X1) / 2f;
+    private float bucketX = Main.WORLD_WIDTH / 2f;
+    private float bucketY = 200f;          // the bottom of the bucket picture
     private float prevBucketX = bucketX;
+    private boolean snapBucket = true;     // the bucket starts right under the mouse
     private float tilt = 0f;
     private float flash = 0f;
     private float time = 0f;
@@ -80,12 +88,37 @@ public class LeakMinigame {
 
         bucket = Preload.texture("leak_bucket.png", true);
         bucket.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+        glow = makeGlow();
+        whiteGlow = makeGlow(1f, 1f, 1f);
         puddle = Preload.texture("water_puddle.png", true);
         puddle.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
         for (int i = 0; i < drops.length; i++) {
             drops[i] = Preload.texture("water_drop_" + (i + 1) + ".png", true);
             drops[i].setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
         }
+    }
+
+    /** A soft round light (pale blue). */
+    private Texture makeGlow() {
+        return makeGlow(0.65f, 0.82f, 1f);
+    }
+
+    private Texture makeGlow(float r, float g, float b) {
+        int n = 32;
+        Pixmap pm = new Pixmap(n, n, Pixmap.Format.RGBA8888);
+        pm.setBlending(Pixmap.Blending.None);
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                float d = (float) Math.hypot(x - (n - 1) / 2f, y - (n - 1) / 2f) / (n / 2f);
+                float a = MathUtils.clamp(1f - d, 0f, 1f);
+                pm.setColor(r, g, b, a * a);
+                pm.drawPixel(x, y);
+            }
+        }
+        Texture t = new Texture(pm);
+        t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        pm.dispose();
+        return t;
     }
 
     public void open(Leak leak) {
@@ -95,8 +128,7 @@ public class LeakMinigame {
         finishedEvent = false;
         caught = 0;
         spawnTimer = 0.8f;
-        bucketX = (FIELD_X0 + FIELD_X1) / 2f;
-        prevBucketX = bucketX;
+        snapBucket = true;
         tilt = 0f;
         flash = 0f;
         missesPending = 0;
@@ -155,9 +187,12 @@ public class LeakMinigame {
         d.tex = drops[idx];
         d.h = DROP_HEIGHT[idx];
         d.w = d.h * d.tex.getWidth() / d.tex.getHeight();
-        d.x = DRIP_X[MathUtils.random(DRIP_X.length - 1)] + MathUtils.random(-8f, 8f);
-        d.y = DRIP_Y - d.h;                           // starts just under the ceiling
-        d.speed = BASE_SPEED + SPEED_PER_CATCH * caught; // later drops fall faster
+        d.x = MathUtils.random(SIDE_MARGIN, Main.WORLD_WIDTH - SIDE_MARGIN);   // anywhere along the roof
+        d.y = Main.WORLD_HEIGHT;                      // starts at the top edge of the screen
+        float fastChance = Math.min(FAST_CHANCE_MAX, FAST_CHANCE + FAST_CHANCE_PER_CATCH * caught);
+        d.fast = MathUtils.randomBoolean(fastChance);
+        float mult = d.fast ? MathUtils.random(FAST_MIN, FAST_MAX) : MathUtils.random(0.9f, 1.2f);
+        d.speed = Math.min(MAX_SPEED, (BASE_SPEED + SPEED_PER_CATCH * caught) * mult);   // later drops fall faster
         falling.add(d);
         spawnsPending++;
     }
@@ -180,7 +215,7 @@ public class LeakMinigame {
         flash = FLASH_TIME;
     }
 
-    public void update(float delta, float mouseX) {
+    public void update(float delta, float mouseX, float mouseY) {
         if (!active) return;
         time += delta;
         if (flash > 0f) flash = Math.max(0f, flash - delta);
@@ -201,10 +236,19 @@ public class LeakMinigame {
             return;
         }
 
-        // the bucket follows the mouse
+        // the bucket follows the mouse, anywhere on the screen (the mouse is in the middle of the bucket)
         float bw = bucketWidth();
-        float targetX = MathUtils.clamp(mouseX, FIELD_X0 + bw / 2f, FIELD_X1 - bw / 2f);
+        float targetX = MathUtils.clamp(mouseX, bw / 2f, Main.WORLD_WIDTH - bw / 2f);
+        float targetY = MathUtils.clamp(mouseY - BUCKET_H / 2f, 0f, Main.WORLD_HEIGHT - BUCKET_H);
+        if (snapBucket) {
+            bucketX = targetX;
+            bucketY = targetY;
+            prevBucketX = bucketX;
+            snapBucket = false;
+        }
+        float prevBucketY = bucketY;
         bucketX += (targetX - bucketX) * Math.min(1f, 20f * delta);
+        bucketY += (targetY - bucketY) * Math.min(1f, 20f * delta);
         if (delta > 0f) {
             float vx = (bucketX - prevBucketX) / delta;
             float wantTilt = -MathUtils.clamp(vx * 0.004f, -8f, 8f);
@@ -220,13 +264,15 @@ public class LeakMinigame {
         }
 
         // falling drops
-        float mouthY = FLOOR_Y + BUCKET_H * (1f - MOUTH_FROM_TOP);
+        float mouthPrev = prevBucketY + BUCKET_H * (1f - MOUTH_FROM_TOP);   // the opening of the bucket, last frame and now
+        float mouthNow = bucketY + BUCKET_H * (1f - MOUTH_FROM_TOP);
         for (int i = falling.size - 1; i >= 0; i--) {
             Drop d = falling.get(i);
             float prevY = d.y;
             d.y -= d.speed * delta;
 
-            if (!d.passed && prevY >= mouthY && d.y < mouthY) {
+            // the drop goes down through the height of the opening (also counts when the bucket moves up into the drop)
+            if (!d.passed && prevY - mouthPrev >= 0f && d.y - mouthNow < 0f) {
                 d.passed = true;
                 float dx = Math.abs(d.x - bucketX);
                 if (dx <= bw * MOUTH_HALF) {            // caught!
@@ -241,16 +287,16 @@ public class LeakMinigame {
                         return;
                     }
                     continue;
-                } else if (dx <= bw * BODY_HALF) {      // hit the rim of the bucket
+                } else if (dx <= bw * BODY_HALF) {      // it hit the rim: it splashes, but that is not a mistake
                     falling.removeIndex(i);
-                    miss(d.x, mouthY);
+                    splash(d.x, mouthNow);
                     continue;
                 }
             }
 
-            if (d.y <= FLOOR_Y) {                       // fell on the floor
+            if (d.y <= 0f) {                            // it fell out of the bottom of the screen: the only mistake
                 falling.removeIndex(i);
-                miss(d.x, FLOOR_Y);
+                miss(d.x, 6f);
             }
         }
     }
@@ -273,42 +319,45 @@ public class LeakMinigame {
         batch.setColor(Color.WHITE);
     }
 
+    /** Text with a dark shadow, so it can be read on top of the room. */
+    private void shadowText(SpriteBatch batch, BitmapFont font, String text, float x, float y, float r, float g, float b) {
+        font.setColor(0f, 0f, 0f, 0.9f);
+        font.draw(batch, text, x + 2f, y - 2f);
+        font.setColor(r, g, b, 1f);
+        font.draw(batch, text, x, y);
+    }
+
     public void render(SpriteBatch batch, BitmapFont font) {
         if (!active) return;
         batch.begin();
 
-        // dim everything behind
-        batch.setColor(0f, 0f, 0f, 0.88f);
+        // the room itself stays visible behind the game: only a light shade over it
+        batch.setColor(0f, 0f, 0f, 0.25f);
         batch.draw(pixel, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
 
-        // play area
-        batch.setColor(0.06f, 0.07f, 0.09f, 1f);
-        batch.draw(pixel, FIELD_X0 - 10, FLOOR_Y - 50, FIELD_X1 - FIELD_X0 + 20, DRIP_Y + 30 - (FLOOR_Y - 50));
+        // a faint white glow behind everything, a little stronger in the middle (it breathes very slowly)
+        float breathe = 0.5f + 0.5f * MathUtils.sin(time * 1.2f);
+        batch.setColor(1f, 1f, 1f, 0.14f + 0.04f * breathe);
+        batch.draw(whiteGlow, -240f, -170f, Main.WORLD_WIDTH + 480f, Main.WORLD_HEIGHT + 340f);
+        batch.setColor(1f, 1f, 1f, 0.04f);
+        batch.draw(pixel, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
 
-        // ceiling with the drip points
-        batch.setColor(0.03f, 0.03f, 0.04f, 1f);
-        batch.draw(pixel, FIELD_X0 - 10, DRIP_Y, FIELD_X1 - FIELD_X0 + 20, 30);
-        for (int i = 0; i < DRIP_X.length; i++) {
-            float glint = 0.55f + 0.35f * MathUtils.sin(time * 3f + i * 1.7f);
-            batch.setColor(1f, 1f, 1f, glint);
-            batch.draw(drops[7], DRIP_X[i] - 7f, DRIP_Y - 8f, 14f, 20f);
-        }
-
-        // floor
-        batch.setColor(0.12f, 0.12f, 0.15f, 1f);
-        batch.draw(pixel, FIELD_X0 - 10, FLOOR_Y - 50, FIELD_X1 - FIELD_X0 + 20, 50);
-        batch.setColor(0.3f, 0.3f, 0.35f, 1f);
-        batch.draw(pixel, FIELD_X0 - 10, FLOOR_Y - 3, FIELD_X1 - FIELD_X0 + 20, 3);
-
-        // falling drops
-        batch.setColor(Color.WHITE);
+        // falling drops: a soft light and a streak behind each one (longer for the fast ones), then the drop
         for (Drop d : falling) {
+            float cx = d.x, cy = d.y + d.h / 2f;
+            batch.setColor(1f, 1f, 1f, d.fast ? 0.55f : 0.4f);
+            batch.draw(glow, cx - d.w * 1.6f, cy - d.h * 0.9f, d.w * 3.2f, d.h * 1.8f);
+            float streak = d.speed * (d.fast ? 0.07f : 0.04f);
+            batch.setColor(0.7f, 0.85f, 1f, d.fast ? 0.35f : 0.2f);
+            batch.draw(pixel, cx - 1.5f, d.y + d.h, 3f, streak);
+            batch.setColor(Color.WHITE);
             batch.draw(d.tex, d.x - d.w / 2f, d.y, d.w, d.h);
         }
 
         // the bucket
+        batch.setColor(Color.WHITE);
         float bw = bucketWidth();
-        batch.draw(bucket, bucketX - bw / 2f, FLOOR_Y, bw / 2f, 0f, bw, BUCKET_H,
+        batch.draw(bucket, bucketX - bw / 2f, bucketY, bw / 2f, 0f, bw, BUCKET_H,
             1f, 1f, tilt, 0, 0, bucket.getWidth(), bucket.getHeight(), false, false);
 
         // splashes
@@ -326,16 +375,14 @@ public class LeakMinigame {
 
         // title
         font.getData().setScale(2f);
-        font.setColor(Color.WHITE);
         layout.setText(font, "Catch the water!");
-        font.draw(batch, "Catch the water!", (Main.WORLD_WIDTH - layout.width) / 2f, 708);
+        shadowText(batch, font, "Catch the water!", (Main.WORLD_WIDTH - layout.width) / 2f, 708, 1f, 1f, 1f);
 
         // hint
         font.getData().setScale(1.1f);
-        font.setColor(0.65f, 0.65f, 0.65f, 1f);
-        String hint = "Move the mouse to move the bucket. Catch " + CATCHES_NEEDED + " drops.   ESC = leave";
+        String hint = "Move the bucket anywhere with the mouse. Catch " + CATCHES_NEEDED + " drops. Don't let them fall out of the screen!   ESC = leave";
         layout.setText(font, hint);
-        font.draw(batch, hint, (Main.WORLD_WIDTH - layout.width) / 2f, 680);
+        shadowText(batch, font, hint, (Main.WORLD_WIDTH - layout.width) / 2f, 680, 0.8f, 0.8f, 0.8f);
 
         // progress bar and counter
         float barX = 440f, barY = 645f, barW = 400f, barH = 14f;
@@ -348,15 +395,13 @@ public class LeakMinigame {
         batch.setColor(Color.WHITE);
 
         font.getData().setScale(1.3f);
-        font.setColor(Color.WHITE);
-        font.draw(batch, caught + " / " + CATCHES_NEEDED, barX + barW + 15f, barY + 14f);
+        shadowText(batch, font, caught + " / " + CATCHES_NEEDED, barX + barW + 15f, barY + 14f, 1f, 1f, 1f);
 
         // message when done
         if (finishing) {
             font.getData().setScale(2.5f);
-            font.setColor(0.5f, 0.85f, 1f, 1f);
             layout.setText(font, "Leak stopped!");
-            font.draw(batch, "Leak stopped!", (Main.WORLD_WIDTH - layout.width) / 2f, 420);
+            shadowText(batch, font, "Leak stopped!", (Main.WORLD_WIDTH - layout.width) / 2f, 420, 0.5f, 0.85f, 1f);
         }
 
         font.getData().setScale(1f);
@@ -368,6 +413,8 @@ public class LeakMinigame {
         pixel.dispose();
         bucket.dispose();
         puddle.dispose();
+        glow.dispose();
+        whiteGlow.dispose();
         for (Texture t : drops) t.dispose();
     }
 }

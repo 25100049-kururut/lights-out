@@ -152,20 +152,18 @@ public class GameScreen implements Screen {
 
     // Task 6 scare: when you go to storage room 2 with the cloth, someone stands near the door; a second later
     // the lightning strikes and the figure is gone.
-    private static final String[] GHOST_FILES = {"JumpscareStanding1.png", "JumpscareStanding2.png"};
-    private static final int[][] GHOST_BOX = {{270, 94, 283, 778}, {141, 62, 508, 853}};   // the part of each picture that has the figure
-    private static final float GHOST_X = 573f, GHOST_FEET_Y = 210f, GHOST_H = 370f;       // standing left of the door (world units)
     private static final float GHOST_TIME = 1f;                                            // seconds before the lightning
-    private static final float GHOST_SHAKE = 6f;                                           // how much the figure shakes (world units)
     private static final float GHOST_NOISE_START = 0.16f;                                  // white noise strength when it pops out (0 to 1)
     private static final float GHOST_NOISE = 0.09f;                                         // ... and for the rest of the time
     private Texture[] noiseTex = null;                                                     // the white noise pictures (made when first needed)
-    private final Texture[] ghostTex = new Texture[GHOST_FILES.length];
-    private final com.badlogic.gdx.graphics.g2d.TextureRegion[] ghostRegion =
-        new com.badlogic.gdx.graphics.g2d.TextureRegion[GHOST_FILES.length];
     private boolean ghostDone = false;     // the scare already happened
     private float ghostTimer = -1f;        // seconds since the figure appeared (-1 = not there)
-    private int ghostPick = 0;             // which of the two pictures this time
+    private static final String SCARE_FACE_FILE = "storageRoom_jumpscare.jpg";   // the close-up face of the task 6 scare
+    private static final float SCARE_FOCUS = 0.42f;   // which part of the (tall) picture stays in the middle: 0 = top, 1 = bottom
+    private static final float SCARE_FADE = 0.28f;    // how long the face takes to fade (the laugh starts with it)
+    private Texture scareFace = null;
+    private boolean scareLaughed = false;
+    private float psstTimer = -1f;         // counts down after the cloth is picked up, then the "psst" sound plays
     private Lightning scareLightning = null;   // the normal lightning (same flash, crack and thunder), started with the figure
 
     // ---- task 7: store the emergency kit ----
@@ -254,6 +252,10 @@ public class GameScreen implements Screen {
         this.game = game;
         this.currentTask = Math.min(startTask, OBJECTIVE.length - 1);
         this.lightning = new Lightning(game.audio, 5f, 7f, 20f);
+        if (Gdx.files.internal(SCARE_FACE_FILE).exists()) {
+            scareFace = new Texture(Gdx.files.internal(SCARE_FACE_FILE), true);
+            scareFace.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+        }
         game.audio.startAmbience();
         game.audio.setHorrorEvents(true);
 
@@ -287,27 +289,6 @@ public class GameScreen implements Screen {
             hasKey = true;
             drawers.takeKey();
             for (MainDoor d : doors) d.setDone(true);
-        }
-        for (int i = 0; i < GHOST_FILES.length; i++) {
-            // the figure is shown in black and white: every pixel becomes its gray value (the see-through parts stay)
-            com.badlogic.gdx.graphics.Pixmap src = new com.badlogic.gdx.graphics.Pixmap(Gdx.files.internal(GHOST_FILES[i]));
-            com.badlogic.gdx.graphics.Pixmap gray = new com.badlogic.gdx.graphics.Pixmap(src.getWidth(), src.getHeight(),
-                com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
-            gray.setBlending(com.badlogic.gdx.graphics.Pixmap.Blending.None);
-            for (int py = 0; py < src.getHeight(); py++) {
-                for (int px = 0; px < src.getWidth(); px++) {
-                    int c = src.getPixel(px, py);   // RGBA
-                    int r = (c >>> 24) & 0xff, g = (c >>> 16) & 0xff, bl = (c >>> 8) & 0xff, a = c & 0xff;
-                    int l = (int) (0.299f * r + 0.587f * g + 0.114f * bl);
-                    gray.drawPixel(px, py, (l << 24) | (l << 16) | (l << 8) | a);
-                }
-            }
-            ghostTex[i] = new Texture(gray);
-            src.dispose();
-            gray.dispose();
-            ghostTex[i].setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-            ghostRegion[i] = new com.badlogic.gdx.graphics.g2d.TextureRegion(ghostTex[i],
-                GHOST_BOX[i][0], GHOST_BOX[i][1], GHOST_BOX[i][2], GHOST_BOX[i][3]);
         }
         if (startTask >= 6) {
             ghostDone = true;
@@ -1116,14 +1097,18 @@ public class GameScreen implements Screen {
             fade = Math.max(0f, fade - delta * FADE_SPEED);
         }
         // task 6 scare: you turn around to storage room 2 with the cloth and someone is standing by the door
+        if (psstTimer >= 0f) {   // a moment after the cloth is picked up: someone calls for your attention
+            psstTimer -= delta;
+            if (psstTimer < 0f) game.audio.play("sfx_psst", 0.9f, 1f, -0.25f);
+        }
         if (scareLightning != null) {
             scareLightning.update(delta);
             if (scareLightning.getFlash() > 0f) scareLightning.setEnabled(false);   // it struck once, that is all
         }
         if (ghostTimer < 0f) {
             if (!ghostDone && currentTask == 5 && hasCloth && current.getId().equals("storage2")) {
-                ghostPick = MathUtils.random(GHOST_FILES.length - 1);   // one of the two, by chance
                 ghostTimer = 0f;
+                scareLaughed = false;                   // the face is a quick close-up (see the drawing below)
                 game.audio.play("sfx_storage_scare");   // the scare sound as the figure appears (skipped if the sound file is missing)
                 // the usual lightning (nothing changed in it): its first strike comes after GHOST_TIME seconds
                 scareLightning = new Lightning(game.audio, GHOST_TIME, 1000f, 1000f);
@@ -1133,8 +1118,12 @@ public class GameScreen implements Screen {
             if (scareLightning != null) scareLightning.setEnabled(false);
         } else {
             ghostTimer += delta;
+            if (!scareLaughed && ghostTimer >= GHOST_TIME - SCARE_FADE) {   // the laugh starts as the face fades
+                scareLaughed = true;
+                game.audio.play("sfx_laugh");
+            }
             if (scareLightning != null && scareLightning.getFlash() > 0f) {
-                ghostTimer = -1f;                // the lightning strikes and the figure is gone
+                ghostTimer = -1f;                // the lightning strikes and the face is gone
                 ghostDone = true;
                 Gdx.app.log("Scare", "The lightning struck (the usual crack + thunder were played).");
             }
@@ -1272,13 +1261,13 @@ public class GameScreen implements Screen {
                 else if (!hasCloth) {
                     // the door is locked, but the water still seeps under it: a towel or cloth is needed first
                     game.audio.play("sfx_click", 0.5f, 0.9f, 0f);
-                    dialogue.say("Water is still seeping in under the " + hoverSeep.getName() + "!",
-                        "I need a towel first. A thick cloth would block the gap... maybe in the storage room.");
+                    dialogue.say("I need a towel first. A thick cloth would block the gap... maybe in the storage room.");
                 }
                 else towelGame.open(hoverSeep);
             } else if (hoverCloth) {
                 hasCloth = true;
                 game.audio.play("sfx_pickup");
+                psstTimer = 1.1f;   // right after: a "psst" calling for your attention
                 dialogue.say("A thick cloth. This should block the gap.",
                     "Now to seal both doors before the water floods the house!");
             } else if (hoverDoor != null) {
@@ -1324,22 +1313,21 @@ public class GameScreen implements Screen {
         wallPlugs.render(game.batch, current.getId(), b);   // the outlets, plugs and cords of the devices
         if (!leakGame.isActive()) leakDrips.render(game.batch, b);   // the drops from the ceiling (hidden during the leak minigame, so they are not mistaken for its drops)
 
-        // task 6 scare: the figure standing in the doorway of storage room 2
-        if (ghostTimer >= 0f && current.getId().equals("storage2")) {
-            com.badlogic.gdx.graphics.g2d.TextureRegion r = ghostRegion[ghostPick];
-            float h = GHOST_H;
-            float w = h * r.getRegionWidth() / r.getRegionHeight();
-
-            // it shakes: violently when it pops out, then it keeps trembling
-            float shake = ghostTimer < 0.3f ? GHOST_SHAKE * 1.6f : GHOST_SHAKE;
-            float gx = GHOST_X - w / 2f + MathUtils.random(-shake, shake);
-            float gy = GHOST_FEET_Y + MathUtils.random(-shake, shake) * 0.5f;
-            // in the first moment it flickers (on, off, on...) like a bad connection
-            boolean visibleNow = !(ghostTimer < 0.25f && ((int) (ghostTimer / 0.04f)) % 3 == 1);
-            if (visibleNow) {
-                game.batch.setColor(b * 0.85f, b * 0.85f, b * 0.85f, 1f);
-                game.batch.draw(r, gx, gy, w, h);
-            }
+        // task 6 scare: the face slams in as a close-up (you do not die), shakes, then fades as the lightning strikes
+        if (ghostTimer >= 0f && scareFace != null && current.getId().equals("storage2")) {
+            float progress = MathUtils.clamp(ghostTimer / GHOST_TIME, 0f, 1f);
+            float pop = 1f - MathUtils.clamp(ghostTimer / 0.10f, 0f, 1f);   // too big for a split second, then it snaps back
+            pop = pop * pop;
+            float scale = (Main.WORLD_WIDTH / scareFace.getWidth()) * (1f + 0.25f * progress + 0.8f * pop);
+            float fw = scareFace.getWidth() * scale;
+            float fh = scareFace.getHeight() * scale;
+            float shake = 26f * (1f - 0.65f * progress) * (1f + 0.8f * pop);
+            float fx = Main.WORLD_WIDTH / 2f - fw / 2f + MathUtils.random(-shake, shake);
+            float fy = Main.WORLD_HEIGHT / 2f - fh * (1f - SCARE_FOCUS) + MathUtils.random(-shake, shake);
+            float fadeStart = GHOST_TIME - SCARE_FADE;
+            float alpha = ghostTimer > fadeStart ? 1f - MathUtils.clamp((ghostTimer - fadeStart) / SCARE_FADE, 0f, 1f) : 1f;
+            game.batch.setColor(1f, 1f, 1f, alpha);
+            game.batch.draw(scareFace, fx, fy, fw, fh);
             game.batch.setColor(Color.WHITE);
         }
 
@@ -1850,7 +1838,7 @@ public class GameScreen implements Screen {
         unplugGame.dispose();
         doorGame.dispose();
         towelGame.dispose();
-        for (Texture t : ghostTex) if (t != null) t.dispose();
+        if (scareFace != null) scareFace.dispose();
         medkitGame.dispose();
         headsGame.dispose();
         jumpscare.dispose();

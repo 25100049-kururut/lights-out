@@ -24,7 +24,7 @@ public class SoundManager {
         "sfx_power_down", "sfx_creak", "sfx_thump", "sfx_heartbeat", "sfx_sting", "sfx_click", "sfx_flashlight",
         "sfx_bell", "sfx_ding", "sfx_lightning_1", "sfx_lightning_2", "sfx_lightning_3",
         // the close thunder when PLAY is clicked, and the scare in the storage room
-        "sfx_play_thunder", "sfx_storage_scare",
+        "sfx_play_thunder", "sfx_storage_scare", "sfx_psst", "sfx_laugh",
         // the wrong-answer buzzer (medkit task) and the water splash while wiping the door with the cloth
         "sfx_wrong", "sfx_wipe",
         // the radio voice in the opening scene

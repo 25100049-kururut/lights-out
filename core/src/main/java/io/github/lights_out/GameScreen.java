@@ -49,7 +49,7 @@ public class GameScreen implements Screen {
     };
     private static final String[] OBJECTIVE_INFO = {
         "in the Kitchen drawers", "every window in the house", "use the buckets", "before the power surges",
-        "the living room and the kitchen", "coming in under the door", "and some supplies", "storage room 1, through the kitchen"
+        "the living room and the kitchen", "coming in under the door", "and some supplies", "the only room with no windows"
     };
 
     // What you say when you grab something sharp
@@ -134,6 +134,7 @@ public class GameScreen implements Screen {
 
     private final LeakMinigame leakGame = new LeakMinigame();
     private final Array<Leak> leaks = new Array<>();
+    private final LeakDrips leakDrips = new LeakDrips();   // drops falling from the ceiling onto the puddles (and into the buckets)
 
     private final UnplugMinigame unplugGame = new UnplugMinigame();
     private final Array<Device> devices = new Array<>();
@@ -220,6 +221,8 @@ public class GameScreen implements Screen {
     private float lightLevel = 0f;   // 0 = rooms as they were, 1 = lighter (flashlight found)
     private int mistakes = 0;        // counts every mistake (the entity will use this later)
     private int chances = MAX_CHANCES; // mistakes left before the jumpscare
+    private static final int MAX_SHARP_HITS = 5;   // task 1 (the flashlight drawer): this many cuts and the jumpscare comes
+    private int sharpHits = 0;                     // how many sharp things you touched in the drawer so far
     private boolean warnedLow = false;
     private int ouchIndex = 0;
     private int missIndex = 0;
@@ -745,7 +748,12 @@ public class GameScreen implements Screen {
             game.audio.play("sfx_cut");
             game.audio.play("sfx_ouch");
             game.audio.play("sfx_hurt", 0.6f);
-            fail(1, OUCH[ouchIndex % OUCH.length]);
+            sharpHits++;
+            if (currentTask == 0 && sharpHits >= MAX_SHARP_HITS) {
+                startJumpscare();   // too many cuts while searching for the flashlight
+            } else {
+                fail(1, OUCH[ouchIndex % OUCH.length]);
+            }
             ouchIndex++;
         } else if (!wrongKitItem) {
             // harmless items (keys, pills) and the safe parts of sharp things (handles) can be moved with no penalty
@@ -816,7 +824,7 @@ public class GameScreen implements Screen {
                     currentTask = Math.max(currentTask, 2);
                     gainChances();
                     dialogue.say("That's all of them. The wind can't get in now.",
-                        "Now the leaks. I'll need a bucket to catch the water... I saw some in storage room 1.");
+                        "Now the leaks. I'll need a bucket to catch the water... I saw some in the storage room.");
                 } else {
                     game.audio.play("sfx_ding", 0.7f);
                     dialogue.say("That one's shut. " + (windows.size - closedCount()) + " more to go.");
@@ -900,6 +908,10 @@ public class GameScreen implements Screen {
         drawers.update(delta);
         minigame.update(delta);
         leakGame.update(delta, mouse.x);
+        // the ceiling drips: onto the puddle while the picture shows it, into the bucket once the leak is stopped (the leak keeps dripping)
+        boolean puddleShown = currentTask >= 2
+            || (current.getLeakUntilTask() >= 0 && windowsActive && currentTask < current.getLeakUntilTask());
+        leakDrips.update(delta, leaks, current.getId(), puddleShown, currentTask >= 2);
         unplugGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
         medkitGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
         headsGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched());
@@ -1047,12 +1059,13 @@ public class GameScreen implements Screen {
             currentTask = Math.max(currentTask, 7);
             gainChances();
             rooms.get("bedroom").changeTexture("bedroom_cw_no_firstaid.png");   // the first aid kit is gone from the picture
-            dialogue.say("The kit is packed and ready.", "Now I need to get to the storage room, quick!");
+            dialogue.say("The kit is packed and ready.", "Now I need to get to the storage room, quick!",
+                "It's the only safe place in the house. It has no windows.");
         }
 
         // task 8: the faces in the dark
         if (headsGame.takeBanished() > 0) {
-            game.audio.play("sfx_wipe", 0.7f, MathUtils.random(0.7f, 0.9f), 0f);   // a face goes away
+            game.audio.play("sfx_whoosh", 0.8f, MathUtils.random(0.95f, 1.05f), 0f);   // a face goes away
         }
         if (headsGame.takeSpawns() > 0) {
             game.audio.play("sfx_creak", 0.5f, MathUtils.random(0.55f, 0.8f), MathUtils.random(-0.6f, 0.6f));   // something moves in the dark
@@ -1076,7 +1089,8 @@ public class GameScreen implements Screen {
                 gameOverTimer = 0f;
                 victory = true;
                 gameOverTitle = "YOU SURVIVED THE NIGHT";
-                gameOverText = "The doors held, the storm passed, and the faces are gone.";
+                gameOverText = "The house is safe, and so are you. For now, you can finally rest.";
+                game.audio.startVictoryMusic();   // the music of the survived screen
             }
         }
 
@@ -1240,7 +1254,7 @@ public class GameScreen implements Screen {
                     // the water drips, but there is nothing to catch it with yet
                     game.audio.play("sfx_click", 0.5f, 0.9f, 0f);
                     dialogue.say("Water is dripping through the ceiling!",
-                        "I need a bucket to catch it. I saw some in storage room 1.");
+                        "I need a bucket to catch it. I saw some in the storage room.");
                 }
                 else leakGame.open(hoverLeak);
             } else if (hoverDevice != null) {
@@ -1300,6 +1314,7 @@ public class GameScreen implements Screen {
                 else if (current.getLeakTexture() == null) leakGame.drawPuddle(game.batch, l, b, time);   // (a room with a leak picture already shows its puddle)
             }
         }
+        leakDrips.render(game.batch, b);   // the drops from the ceiling
 
         // task 6 scare: the figure standing in the doorway of storage room 2
         if (ghostTimer >= 0f && current.getId().equals("storage2")) {
@@ -1403,7 +1418,7 @@ public class GameScreen implements Screen {
         String info;
         if (currentTask == 1) info = "Windows closed: " + closedCount() + " of " + windows.size;
         else if (currentTask == 2) info = bucketPickup.isTaken() ? "Leaks stopped: " + (leaks.size - leaksLeft()) + " of " + leaks.size
-            : "get the buckets in storage room 1";
+            : "get the buckets in the storage room";
         else if (currentTask == 3) info = "Devices unplugged: " + (devices.size - devicesLeft()) + " of " + devices.size;
         else if (currentTask == 4) info = hasKey ? "Doors locked: " + (doors.size - doorsLeft()) + " of " + doors.size
             : "find the key in the kitchen drawers";
@@ -1424,7 +1439,7 @@ public class GameScreen implements Screen {
         game.font.getData().setScale(1f);
         game.font.setColor(0.7f, 0.7f, 0.7f, 1f);
         game.font.draw(game.batch, "Task " + (currentTask + 1) + " of 8   |   "
-            + current.getDisplayName() + "   |   ESC = menu", 30, 630);
+            + current.getDisplayName(), 30, 630);
 
         game.font.getData().setScale(1f);
         game.font.setColor(Color.WHITE);
@@ -1540,7 +1555,7 @@ public class GameScreen implements Screen {
         if (gameOverTimer > 1f) {
             game.font.getData().setScale(1.5f);
             game.font.setColor(0.7f, 0.7f, 0.7f, 1f);
-            String again = victory ? "Click to play again   |   ESC = menu" : "Click to continue   |   ESC = menu";
+            String again = victory ? "Click to play again" : "Click to continue";
             layout.setText(game.font, again);
             game.font.draw(game.batch, again, (Main.WORLD_WIDTH - layout.width) / 2f, 290f);
         }
@@ -1550,8 +1565,10 @@ public class GameScreen implements Screen {
         game.batch.end();
 
         if (gameOverTimer > 1f && Gdx.input.justTouched()) {
-            if (victory) game.setScreen(new OpeningScene(game));
-            else game.setScreen(new FailScreen(game, failedTask));   // how you died + a safety tip, then the main menu
+            if (victory) {
+                game.fadeFromBlack(1.2f);                 // back to the main menu (it fades in from black)
+                game.setScreen(new MainMenuScreen(game));
+            } else game.setScreen(new FailScreen(game, failedTask));   // how you died + a safety tip, then the main menu
         }
     }
 
@@ -1814,11 +1831,13 @@ public class GameScreen implements Screen {
         game.audio.setHeartbeat(0f);               // no heartbeat left over in the menu
         game.audio.setTimerHeartbeat(0f, 0f);
         game.audio.stopHorrorMusic(true);          // no horror music left over in the menu
+        game.audio.stopVictoryMusic();             // the survived music fades out when you leave the screen
         Preload.queueGameAssets();   // load the pictures again in the background, so the next game starts without a freeze
         dialogue.dispose();
         windowFrames.dispose();
         minigame.dispose();
         leakGame.dispose();
+        leakDrips.dispose();
         unplugGame.dispose();
         doorGame.dispose();
         towelGame.dispose();

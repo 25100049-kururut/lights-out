@@ -45,13 +45,13 @@ public class Tutorial {
         "Click drawers, cabinets and glowing spots to interact with them. Click an item to pick it up.",
         "Search the kitchen drawers for the flashlight. Drag items aside to look, and watch out for sharp edges.",
         "Click an open window, then press CLOSE (or SPACE) when the line is in the green.",
-        "Grab a bucket from storage room 1, click a leak, then move the mouse to catch the drops.",
+        "Grab a bucket from the storage room, click a leak, then move the mouse to catch the drops.",
         "Click a device, then hold the plug and pull it out in one smooth motion. Not too fast, not too slow!",
         "Find the key in the drawers, then click a door. Press the right letter when the red line is in the white zone, and spam CLICK to push the bolt in.",
         "Find a cloth in the storage room, then hold the mouse and drag it along the gap under the door. Skip nothing!",
         "Search the drawers and rooms for the supplies the medkit needs.",
         "Bring the supplies to the medkit in the bedroom and drag each item into its own outline. A wrong outline is a mistake!",
-        "Go to storage room 1 through the kitchen. When it goes dark, click the faces before they reach you!"
+        "Go to the storage room. When it goes dark, click the faces before they reach you!"
     };
 
     private static final float IDLE_TIME = 15f;   // seconds without input before the button lights up

@@ -69,7 +69,7 @@ public class SoundManager {
     private long voiceId = -1;
 
     // The horror music of task 8 (the dark with the faces). It fades in when the dark starts and fades out when it ends.
-    private static final String[] HORROR_FILES = {"horror_music.ogg", "horror_music.wav"};   // the first one that exists is used
+    private static final String[] HORROR_FILES = {"whisper_before_dawn.mp3", "horror_music.ogg", "horror_music.wav"};   // the first one that exists is used
     private static final float HORROR_MAX = 0.75f;       // how loud the horror music gets (0 to 1)
     private static final float HORROR_FADE_IN = 0.8f;    // volume per second while it fades in
     private static final float HORROR_FADE_OUT = 1.2f;   // ... and while it fades out
@@ -85,6 +85,21 @@ public class SoundManager {
     private float openingVolume = 0f;    // volume right now (0 to 1)
     private float openingTarget = 0f;    // the volume it is gliding to
     private float openingRate = 0.5f;    // how fast it glides (volume per second)
+
+    // The music of the fail cutscene (the picture + safety tip after the jumpscare). FailScreen sets how loud it is every frame,
+    // so it can fade out together with the black fade at the end.
+    private static final String FAIL_FILE = "fail_music.mp3";
+    private static final float FAIL_MAX = 0.9f;   // how loud it gets (0 to 1)
+    private Music failMusic = null;
+    private float failLevel = 0f;                 // 0 to 1, set by FailScreen
+
+    // The music of the "YOU SURVIVED THE NIGHT" screen (task 8 finished). It starts at 0:56 of the original track.
+    private static final String VICTORY_FILE = "victory_music.mp3";
+    private static final float VICTORY_MAX = 0.8f;    // how loud it is (0 to 1)
+    private static final float VICTORY_FADE_OUT = 1.5f;   // seconds it takes to fade out when you leave the screen
+    private Music victoryMusic = null;
+    private float victoryVolume = 0f;
+    private boolean victoryWanted = false;
 
     private float heartIntensity = 0f;   // 0 = no heartbeat, 1 = fast and loud
     private float heartTimer = 0f;
@@ -117,6 +132,22 @@ public class SoundManager {
                 break;
             }
         }
+        if (Gdx.files.internal(FAIL_FILE).exists()) {
+            failMusic = Gdx.audio.newMusic(Gdx.files.internal(FAIL_FILE));
+            failMusic.setLooping(false);
+            failMusic.setVolume(0f);
+        } else {
+            missing++;
+            Gdx.app.error("SoundManager", "Missing sound file: " + FAIL_FILE + " (the music of the fail cutscenes)");
+        }
+        if (Gdx.files.internal(VICTORY_FILE).exists()) {
+            victoryMusic = Gdx.audio.newMusic(Gdx.files.internal(VICTORY_FILE));
+            victoryMusic.setLooping(false);
+            victoryMusic.setVolume(0f);
+        } else {
+            missing++;
+            Gdx.app.error("SoundManager", "Missing sound file: " + VICTORY_FILE + " (the music of the survived screen)");
+        }
         if (opening == null) {
             missing++;
             Gdx.app.error("SoundManager", "Missing sound file: opening_music.ogg (the music of the opening scene)");
@@ -133,6 +164,9 @@ public class SoundManager {
             if (!exists(name + ".wav")) { missing++; continue; }
             effects.put(name, Gdx.audio.newSound(Gdx.files.internal(name + ".wav")));
         }
+        // task 8: the whoosh when you click a face away (an mp3)
+        if (exists("sfx_whoosh.mp3")) effects.put("sfx_whoosh", Gdx.audio.newSound(Gdx.files.internal("sfx_whoosh.mp3")));
+        else missing++;
         // tell the developer in the console if the sound files were not copied into assets/
         if (missing > 0) {
             Gdx.app.error("SoundManager", missing + " sound file(s) are missing from the assets folder. "
@@ -195,6 +229,42 @@ public class SoundManager {
     public void fadeOutOpeningMusic(float seconds) {
         openingTarget = 0f;
         openingRate = openingVolume / Math.max(0.1f, seconds);
+    }
+
+    /** The fail cutscene begins: the music starts from the beginning at full volume. */
+    public void startFailMusic() {
+        if (failMusic == null) return;
+        failMusic.stop();
+        failLevel = 1f;
+        failMusic.setVolume(FAIL_MAX * master);
+        failMusic.play();
+    }
+
+    /** How loud the fail music is right now (0 to 1). FailScreen calls this every frame so it fades with the screen. */
+    public void setFailMusicLevel(float level) {
+        failLevel = MathUtils.clamp(level, 0f, 1f);
+        if (failMusic != null) failMusic.setVolume(failLevel * FAIL_MAX * master);
+    }
+
+    /** Stops the fail music. */
+    public void stopFailMusic() {
+        failLevel = 0f;
+        if (failMusic != null) failMusic.stop();
+    }
+
+    /** The "YOU SURVIVED THE NIGHT" screen shows up: the music starts from the beginning. */
+    public void startVictoryMusic() {
+        if (victoryMusic == null) return;
+        victoryMusic.stop();
+        victoryWanted = true;
+        victoryVolume = 1f;
+        victoryMusic.setVolume(VICTORY_MAX * master);
+        victoryMusic.play();
+    }
+
+    /** The survived music fades out (and stops). */
+    public void stopVictoryMusic() {
+        victoryWanted = false;
     }
 
     /** Task 8: the horror music fades in and plays (it loops) until stopHorrorMusic() is called. */
@@ -329,6 +399,18 @@ public class SoundManager {
             }
         }
 
+        // the survived-screen music: plays until it is told to stop, then fades out
+        if (victoryMusic != null && (victoryWanted || victoryVolume > 0f)) {
+            if (!victoryWanted) {
+                victoryVolume = Math.max(0f, victoryVolume - delta / VICTORY_FADE_OUT);
+                if (victoryVolume == 0f) victoryMusic.stop();
+            }
+            victoryMusic.setVolume(victoryVolume * VICTORY_MAX * master);
+        }
+
+        // the fail cutscene music follows the mute button
+        if (failMusic != null && failMusic.isPlaying()) failMusic.setVolume(failLevel * FAIL_MAX * master);
+
         // the horror music of task 8: fades in, plays, fades out
         if (horror != null) {
             if (horrorWanted) {
@@ -370,6 +452,8 @@ public class SoundManager {
         for (Music m : loops) if (m != null) m.dispose();
         if (horror != null) horror.dispose();
         if (opening != null) opening.dispose();
+        if (failMusic != null) failMusic.dispose();
+        if (victoryMusic != null) victoryMusic.dispose();
         for (Sound s : thunders) if (s != null) s.dispose();
         for (Sound s : effects.values()) s.dispose();
     }

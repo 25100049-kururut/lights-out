@@ -15,7 +15,7 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 
 /**
  * The screen after the "IT FOUND YOU" screen: a picture of how you died, a real-life storm safety tip at the top-left
- * and a spinning loading symbol at the bottom. After a few seconds it goes back to the main menu.
+ * and after a few seconds it goes back to the main menu.
  * Tasks without a picture yet (3, 5, 6, 7, 8) show a temporary black screen.
  */
 public class FailScreen implements Screen {
@@ -32,19 +32,14 @@ public class FailScreen implements Screen {
         null, null, null, null
     };
 
+    private static final float BLACK_HOLD = 1.5f;  // seconds of plain black after the jumpscare, before the cutscene begins
     private static final float FADE_IN = 0.8f;    // seconds the picture takes to appear
-    private static final float TOTAL_TIME = 5.5f; // seconds until the main menu
+    private static final float TOTAL_TIME = 11f;  // seconds the cutscene lasts until the main menu
     private static final float FADE_OUT = 0.7f;   // the screen goes black at the end
 
     private static final float TIP_X = 40f;
     private static final float TIP_WIDTH = 560f;
     private static final float TIP_TOP = Main.WORLD_HEIGHT - 40f;
-
-    private static final int DOTS = 12;           // the dots of the loading symbol
-    private static final float SPIN_X = Main.WORLD_WIDTH / 2f;
-    private static final float SPIN_Y = 70f;
-    private static final float SPIN_RADIUS = 24f;
-    private static final float SPIN_SPEED = 1.1f; // turns per second
 
     private final Main game;
     private final FitViewport viewport = new FitViewport(Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
@@ -53,6 +48,7 @@ public class FailScreen implements Screen {
     private final Texture picture;   // null = black screen
     private final String tip;        // null = no tip
 
+    private float hold = BLACK_HOLD;   // counts down the black screen before the cutscene
     private float time = 0f;
     private boolean leaving = false;
 
@@ -81,15 +77,26 @@ public class FailScreen implements Screen {
 
     @Override
     public void render(float delta) {
-        time += delta;
         viewport.apply();
         ScreenUtils.clear(0, 0, 0, 1);
+
+        // right after the jumpscare: a few seconds of black, then the cutscene (and its music) begins
+        if (hold > 0f) {
+            hold -= delta;
+            if (hold <= 0f) game.audio.startFailMusic();
+            return;
+        }
+
+        time += delta;
         game.batch.setProjectionMatrix(viewport.getCamera().combined);
         shapes.setProjectionMatrix(viewport.getCamera().combined);
 
         float appear = MathUtils.clamp(time / FADE_IN, 0f, 1f);
         float fadeOut = MathUtils.clamp((time - (TOTAL_TIME - FADE_OUT)) / FADE_OUT, 0f, 1f);
         float alpha = appear * (1f - fadeOut);
+
+        // the music fades out together with the black fade at the end
+        game.audio.setFailMusicLevel(1f - fadeOut);
 
         // the picture
         if (picture != null) {
@@ -102,9 +109,6 @@ public class FailScreen implements Screen {
 
         // the tip (top-left)
         if (tip != null) drawTip(alpha);
-
-        // the loading symbol (bottom, middle)
-        drawSpinner(alpha);
 
         // time is up: back to the main menu (it fades in from black)
         if (!leaving && time >= TOTAL_TIME) {
@@ -152,26 +156,6 @@ public class FailScreen implements Screen {
         game.font.setColor(Color.WHITE);
     }
 
-    /** A ring of dots that turns: the dot at the front is the brightest, the ones behind it fade out. */
-    private void drawSpinner(float alpha) {
-        float head = (time * SPIN_SPEED) % 1f;   // 0..1 = where the bright dot is on the ring
-
-        Gdx.gl.glEnable(GL20.GL_BLEND);
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-        for (int i = 0; i < DOTS; i++) {
-            float pos = (float) i / DOTS;
-            float behind = (head - pos + 1f) % 1f;          // 0 = the head, close to 1 = just in front of the head
-            float strength = 1f - behind;                    // the tail fades out
-            float angle = MathUtils.PI / 2f - pos * MathUtils.PI2;   // starts at the top, turns clockwise
-            float x = SPIN_X + MathUtils.cos(angle) * SPIN_RADIUS;
-            float y = SPIN_Y + MathUtils.sin(angle) * SPIN_RADIUS;
-            shapes.setColor(1f, 1f, 1f, (0.12f + 0.88f * strength * strength) * alpha);
-            shapes.circle(x, y, 2.5f + 3.5f * strength, 16);
-        }
-        shapes.end();
-    }
-
     @Override public void resize(int width, int height) { viewport.update(width, height, true); }
     @Override public void pause() { }
     @Override public void resume() { }
@@ -183,6 +167,7 @@ public class FailScreen implements Screen {
 
     @Override
     public void dispose() {
+        game.audio.stopFailMusic();
         if (picture != null) picture.dispose();
         shapes.dispose();
     }

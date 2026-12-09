@@ -18,6 +18,8 @@ public class Room {
     private Texture leakTexture;
     private String bucketTexturePath;  // optional picture of this room with its puddle AND the buckets still standing in it (until you take them)
     private Texture bucketTexture;
+    private String bucketNoLeakTexturePath;  // optional picture of this room WITHOUT the puddle, with the buckets standing in it (before the leaks task)
+    private Texture bucketNoLeakTexture;
     private String openWindowTexturePath;  // optional picture of this room with its window open (while the windows must be closed)
     private Texture openWindowTexture;
     private int leakUntilTask = -1;        // storm rooms: show the "with leak" pictures from the storm until this task is done
@@ -39,6 +41,10 @@ public class Room {
         if (leakTexturePath != null) {
             leakTexture = Preload.texture(leakTexturePath, false);
             leakTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        }
+        if (bucketNoLeakTexturePath != null) {
+            bucketNoLeakTexture = Preload.texture(bucketNoLeakTexturePath, false);
+            bucketNoLeakTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         }
         if (bucketTexturePath != null) {
             bucketTexture = Preload.texture(bucketTexturePath, false);
@@ -68,6 +74,7 @@ public class Room {
         if (texture != null) texture.dispose();
         if (leakTexture != null) leakTexture.dispose();
         if (bucketTexture != null) bucketTexture.dispose();
+        if (bucketNoLeakTexture != null) bucketNoLeakTexture.dispose();
         if (openWindowTexture != null) openWindowTexture.dispose();
         for (Texture t : openMaskTextures) if (t != null) t.dispose();
     }
@@ -93,6 +100,10 @@ public class Room {
     /** Gives the room a picture with the puddle and the buckets (shown until the player takes the buckets). */
     public void setBucketTexturePath(String path) { bucketTexturePath = path; }
     public Texture getBucketTexture() { return bucketTexture; }
+
+    /** Gives the room a picture without the puddle but with the buckets (shown from the start until the leaks task begins). */
+    public void setBucketNoLeakTexturePath(String path) { bucketNoLeakTexturePath = path; }
+    public Texture getBucketNoLeakTexture() { return bucketNoLeakTexture; }
 
     /** The room shows the "with leak" pictures (open or closed windows) from the storm until currentTask reaches this. */
     public void setLeakUntilTask(int task) { leakUntilTask = task; }

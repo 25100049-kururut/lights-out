@@ -62,6 +62,9 @@ public class LeakMinigame {
 
     private Leak target;
     private boolean active = false;
+    private float glowShown = 0f;   // how much of the white glow and shade is showing (0 to 1): it fades in and out slowly
+    private static final float GLOW_FADE_IN = 0.9f;    // seconds the glow takes to appear
+    private static final float GLOW_FADE_OUT = 1.2f;   // seconds the glow takes to disappear
     private boolean finishing = false;
     private float finishTimer = 0f;
 
@@ -216,6 +219,10 @@ public class LeakMinigame {
     }
 
     public void update(float delta, float mouseX, float mouseY) {
+        // the glow glides in when the minigame opens and glides out after it closes
+        float target = active ? 1f : 0f;
+        float step = delta / (active ? GLOW_FADE_IN : GLOW_FADE_OUT);
+        glowShown += MathUtils.clamp(target - glowShown, -step, step);
         if (!active) return;
         time += delta;
         if (flash > 0f) flash = Math.max(0f, flash - delta);
@@ -328,19 +335,27 @@ public class LeakMinigame {
     }
 
     public void render(SpriteBatch batch, BitmapFont font) {
-        if (!active) return;
+        if (!active && glowShown <= 0f) return;
         batch.begin();
 
         // the room itself stays visible behind the game: only a light shade over it
-        batch.setColor(0f, 0f, 0f, 0.25f);
+        // (the shade and the glow fade in and out smoothly, they do not pop)
+        float gs = glowShown * glowShown * (3f - 2f * glowShown);
+        batch.setColor(0f, 0f, 0f, 0.25f * gs);
         batch.draw(pixel, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
 
         // a faint white glow behind everything, a little stronger in the middle (it breathes very slowly)
         float breathe = 0.5f + 0.5f * MathUtils.sin(time * 1.2f);
-        batch.setColor(1f, 1f, 1f, 0.14f + 0.04f * breathe);
+        batch.setColor(1f, 1f, 1f, (0.14f + 0.04f * breathe) * gs);
         batch.draw(whiteGlow, -240f, -170f, Main.WORLD_WIDTH + 480f, Main.WORLD_HEIGHT + 340f);
-        batch.setColor(1f, 1f, 1f, 0.04f);
+        batch.setColor(1f, 1f, 1f, 0.04f * gs);
         batch.draw(pixel, 0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
+
+        if (!active) {   // the game is over: only the glow is still fading away
+            batch.setColor(Color.WHITE);
+            batch.end();
+            return;
+        }
 
         // falling drops: a soft light and a streak behind each one (longer for the fast ones), then the drop
         for (Drop d : falling) {

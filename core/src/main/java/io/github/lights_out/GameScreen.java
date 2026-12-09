@@ -135,6 +135,7 @@ public class GameScreen implements Screen {
     private final LeakMinigame leakGame = new LeakMinigame();
     private final Array<Leak> leaks = new Array<>();
     private WallPlugs wallPlugs;   // the plugs and cords you can see in the rooms (they come out of the outlet when a device is unplugged)
+    private final WindGusts windGusts = new WindGusts();   // wind blowing in through the windows that are still open (task 2)
     private final LeakDrips leakDrips = new LeakDrips();   // drops falling from the ceiling onto the puddles (and into the buckets)
 
     private final UnplugMinigame unplugGame = new UnplugMinigame();
@@ -163,7 +164,10 @@ public class GameScreen implements Screen {
     private static final float SCARE_FADE = 0.28f;    // how long the face takes to fade (the laugh starts with it)
     private Texture scareFace = null;
     private boolean scareLaughed = false;
-    private float psstTimer = -1f;         // counts down after the cloth is picked up, then the "psst" sound plays
+    private static final float PSST_WAIT = 1.0f;     // after you take the cloth, the "psst" starts after this many seconds
+    private static final float PSST_LENGTH = 0.7f;   // the "psst" sound is 0.64 seconds long
+    private float psstDelay = -1f;         // counts down to the "psst"
+    private float psstLock = 0f;           // from taking the cloth until the "psst" is over, nothing can be clicked
     private Lightning scareLightning = null;   // the normal lightning (same flash, crack and thunder), started with the figure
 
     // ---- task 7: store the emergency kit ----
@@ -359,6 +363,7 @@ public class GameScreen implements Screen {
         Room storage1 = new Room("storage1", "Storage Room 1", "storageroom1_no_leak.png", 1f);
         storage1.setLeakTexturePath("storageroom1_with_leak.png");                   // shown while the puddle is there
         storage1.setBucketTexturePath("storageroom1_with_leak_with_buckets.png");    // ... and the buckets are not taken yet
+        storage1.setBucketNoLeakTexturePath("storageroom1_no_leak_with_buckets.png");   // the buckets are there from the very start (no puddle yet)
         storage1.setLeftTarget("storage2");
         storage1.setRightTarget("storage2");
         addRoom(storage1);
@@ -595,9 +600,11 @@ public class GameScreen implements Screen {
             }
             if (openMask != 0) return current.getOpenWindowTexture(openMask);
         }
-        // storage room 1: the picture where the buckets still stand next to the puddle, until you take them
-        if (current.getBucketTexture() != null && currentTask == 2 && !bucketPickup.isTaken()) {
-            return current.getBucketTexture();
+        // storage room 1: the buckets stand in the room from the very start, until you take them
+        // (next to the puddle during the leaks task, before that there is no puddle yet)
+        if (current.getBucketTexture() != null && !bucketPickup.isTaken()) {
+            if (currentTask == 2) return current.getBucketTexture();
+            if (current.getBucketNoLeakTexture() != null) return current.getBucketNoLeakTexture();
         }
         if (current.getLeakTexture() != null && currentTask >= 2) {
             for (Leak l : leaks) {
@@ -956,6 +963,9 @@ public class GameScreen implements Screen {
             || (current.getLeakUntilTask() >= 0 && windowsActive && currentTask < current.getLeakUntilTask());
         if (!leakGame.isActive()) leakDrips.update(delta, leaks, current.getId(), puddleShown, currentTask >= 2);   // the ceiling drips wait while you play the minigame
         wallPlugs.update(delta);
+        windGusts.update(delta, windows, current.getId(), windowsActive);   // wind blows in through every window that is still open
+        float gustVol = windGusts.takeGustSound();
+        if (gustVol > 0f) game.audio.play("sfx_gust", 0.3f * gustVol, MathUtils.random(0.9f, 1.1f), 0f);   // a soft whoosh when a strong gust bursts in
         unplugGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
         medkitGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
         headsGame.update(delta, mouse.x, mouse.y, Gdx.input.justTouched());
@@ -1153,10 +1163,11 @@ public class GameScreen implements Screen {
             fade = Math.max(0f, fade - delta * FADE_SPEED);
         }
         // task 6 scare: you turn around to storage room 2 with the cloth and someone is standing by the door
-        if (psstTimer >= 0f) {   // a moment after the cloth is picked up: someone calls for your attention
-            psstTimer -= delta;
-            if (psstTimer < 0f) game.audio.play("sfx_psst", 0.9f, 1f, -0.25f);
+        if (psstDelay >= 0f) {   // waiting for the "psst"
+            psstDelay -= delta;
+            if (psstDelay < 0f) game.audio.play("sfx_psst", 0.9f, 1f, -0.25f);
         }
+        if (psstLock > 0f) psstLock = Math.max(0f, psstLock - delta);   // the player must wait until the "psst" is over
         if (scareLightning != null) {
             scareLightning.update(delta);
             if (scareLightning.getFlash() > 0f) scareLightning.setEnabled(false);   // it struck once, that is all
@@ -1185,7 +1196,7 @@ public class GameScreen implements Screen {
             }
         }
 
-        boolean busy = fadingOut || fade > 0f;
+        boolean busy = fadingOut || fade > 0f || psstLock > 0f;   // (no clicking while the "psst" plays)
         boolean drawerOpen = drawers.isOpen();
         boolean windowOpen = minigame.isActive();
         boolean leakOpen = leakGame.isActive();
@@ -1323,7 +1334,8 @@ public class GameScreen implements Screen {
             } else if (hoverCloth) {
                 hasCloth = true;
                 game.audio.play("sfx_pickup");
-                psstTimer = 1.1f;   // right after: a "psst" calling for your attention
+                psstDelay = PSST_WAIT;                           // one second later: a "psst" calling for your attention
+                psstLock = PSST_WAIT + PSST_LENGTH;              // you can't click anything until the "psst" is over
                 dialogue.say("A thick cloth. This should block the gap.",
                     "Now to seal both doors before the water floods the house!");
             } else if (hoverDoor != null) {
@@ -1367,6 +1379,7 @@ public class GameScreen implements Screen {
             }
         }
         wallPlugs.render(game.batch, current.getId(), b);   // the outlets, plugs and cords of the devices
+        windGusts.render(game.batch, b);                    // the wind coming in through the open windows
         if (!leakGame.isActive()) leakDrips.render(game.batch, b);   // the drops from the ceiling (hidden during the leak minigame, so they are not mistaken for its drops)
 
         // task 6 scare: the face slams in as a close-up (you do not die), shakes, then fades as the lightning strikes
@@ -1387,8 +1400,8 @@ public class GameScreen implements Screen {
             game.batch.setColor(Color.WHITE);
         }
 
-        // task 6: the cloth waits in storage room 1 (the doors only get the droplet mark, see drawSeepMarks)
-        if (currentTask >= 5 && !hasCloth && current.getId().equals("storage1")) {
+        // the cloth lies in storage room 1 from the very start (you can pick it up in task 6; the doors only get the droplet mark, see drawSeepMarks)
+        if (!hasCloth && current.getId().equals("storage1")) {
             towelGame.drawFloorCloth(game.batch, CLOTH_X, CLOTH_Y, CLOTH_W, b);
         }
         // the box of matches on the kitchen table
@@ -1896,6 +1909,7 @@ public class GameScreen implements Screen {
         minigame.dispose();
         leakGame.dispose();
         leakDrips.dispose();
+        windGusts.dispose();
         wallPlugs.dispose();
         unplugGame.dispose();
         doorGame.dispose();

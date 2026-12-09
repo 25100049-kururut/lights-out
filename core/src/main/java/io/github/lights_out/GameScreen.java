@@ -194,6 +194,7 @@ public class GameScreen implements Screen {
     private final float[] listStrike = new float[LIST_ITEMS.length];      // 0 = not crossed out, 1 = crossed out
     private float listShow = 0f;                                          // 0 = paper is away, 1 = paper is on screen
     private Texture listPaper, listPixel;
+    private boolean kitPaperOpened = false; // the table note must be clicked before the checklist appears
     private int kitWrongIndex = 0;
     private static final Rectangle MEDKIT_AREA = new Rectangle(708, 330, 62, 54); // the medkit next to the bed (bedroom)
     // yellow hint dots for each place to search: room, x, y
@@ -207,6 +208,15 @@ public class GameScreen implements Screen {
     private static final int MATCH_INDEX = MedkitMinigame.indexOf("matches");
     private static final float MATCH_X = 975f, MATCH_Y = 283f, MATCH_W = 62f, MATCH_H = 48f, MATCH_ROT = 6f;
     private static final float MATCH_SHADE = 0.6f;   // matches the dim light of the room
+
+    // The small medkit note lies flat on the kitchen table, immediately to the
+    // right of the matchbox. These four corners follow the red perspective
+    // outline in the reference screenshot (world coordinates, bottom-left origin).
+    // Order: top-left, top-right, bottom-right, bottom-left.
+    private static final float KIT_NOTE_TL_X = 1057f, KIT_NOTE_TL_Y = 300f;
+    private static final float KIT_NOTE_TR_X = 1092f, KIT_NOTE_TR_Y = 300f;
+    private static final float KIT_NOTE_BR_X = 1087f, KIT_NOTE_BR_Y = 260f;
+    private static final float KIT_NOTE_BL_X = 1048f, KIT_NOTE_BL_Y = 261f;
     private Texture matchTex;
 
     // The storm blast after the flashlight is found: a big white flash, the lightning crack and a howling wind.
@@ -782,6 +792,18 @@ public class GameScreen implements Screen {
         return current.getId().equals("kitchen") && !kitFound[MATCH_INDEX];
     }
 
+    private boolean kitNoteOnTable() {
+        // The player takes the physical note when they open it; it must no longer
+        // be drawn or clickable on the kitchen table afterward.
+        return current.getId().equals("kitchen") && !kitPaperOpened;
+    }
+
+    private boolean kitNoteAt(float x, float y) {
+        if (currentTask != 6 || !kitNoteOnTable()) return false;
+        // Slightly generous bounds around the same tabletop footprint as the drawing.
+        return x >= 1042f && x <= 1098f && y >= 254f && y <= 306f;
+    }
+
     private boolean matchAt(float x, float y) {
         return matchOnTable() && Math.abs(x - MATCH_X) <= MATCH_W / 2f + 8f && Math.abs(y - MATCH_Y) <= MATCH_H / 2f + 10f;
     }
@@ -1165,8 +1187,11 @@ public class GameScreen implements Screen {
             return;
         }
 
-        // task 7: the checklist (an old paper in the corner) is there while you search, and the found items get crossed out
-        updateKitList(delta, currentTask == 6 && !medkitGame.isDone() && !medkitGame.isActive());
+        // The checklist stays visible while materials remain to be found. Once all
+        // six are collected, it smoothly slides back out to the right.
+        updateKitList(delta, kitPaperOpened && currentTask == 6
+            && kitCount() < MedkitMinigame.NAMES.length
+            && !medkitGame.isDone() && !medkitGame.isActive());
 
         // task 7: packing the medkit
         if (medkitGame.takePlaced() > 0) {
@@ -1301,6 +1326,7 @@ public class GameScreen implements Screen {
         boolean hoverCloth = free && clothAt(mouse.x, mouse.y);
         boolean hoverBucket = free && bucketAt(mouse.x, mouse.y);
         boolean hoverMatch = free && matchAt(mouse.x, mouse.y);
+        boolean hoverKitNote = free && kitNoteAt(mouse.x, mouse.y);
         boolean overLeft = roomActive && inside && current.getLeftTarget() != null && mouse.x < EDGE_ZONE;
         boolean overRight = roomActive && inside && current.getRightTarget() != null
             && mouse.x > Main.WORLD_WIDTH - EDGE_ZONE;
@@ -1321,7 +1347,7 @@ public class GameScreen implements Screen {
         boolean overPlug = unplugOpen && (unplugGame.isGrabbed() || unplugGame.isOverPlug(mouse.x, mouse.y));
         Gdx.graphics.setSystemCursor(
             (hs != null || openWindow != null || overPuddle || overPlugged || overUnlocked || overLeft || overRight
-                || overSeep || hoverCloth || hoverBucket || hoverMatch || towelOpen
+                || overSeep || hoverCloth || hoverBucket || hoverMatch || hoverKitNote || towelOpen
                 || hoverMedkit || (medkitOpen && medkitGame.isOverPiece(mouse.x, mouse.y))
                 || (headsOpen && headsGame.isOverHead(mouse.x, mouse.y))
                 || hoverItem != null || drawers.isDragging() || overButton || overPlug)
@@ -1373,6 +1399,11 @@ public class GameScreen implements Screen {
                 }
             } else if (hoverMedkit) {
                 openMedkit();
+            } else if (hoverKitNote) {
+                if (!kitPaperOpened) {
+                    kitPaperOpened = true;
+                    game.audio.play("sfx_click", 0.8f, 1f, 0f);
+                }
             } else if (hoverMatch) {
                 if (currentTask == 6) {
                     takeKitMaterial(MATCH_INDEX);
@@ -1482,6 +1513,9 @@ public class GameScreen implements Screen {
         if (!hasCloth && current.getId().equals("storage1")) {
             towelGame.drawFloorCloth(game.batch, CLOTH_X, CLOTH_Y, CLOTH_W, b);
         }
+        // The medkit note is a physical prop on the kitchen table from the start.
+        if (kitNoteOnTable()) drawKitTableNote(b);
+
         // the box of matches on the kitchen table
         if (matchOnTable()) {
             float shade = b * MATCH_SHADE;
@@ -1494,6 +1528,12 @@ public class GameScreen implements Screen {
 
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+
+        // The floating yellow arrow points out the table note at the start of the medkit task.
+        // It stops immediately after the player clicks the note (kitPaperOpened becomes true).
+        if (currentTask == 6 && current.getId().equals("kitchen") && !kitPaperOpened && !medkitGame.isDone()) {
+            drawKitNoteArrow();
+        }
 
         // guide circles: they only appear once the task has taken 1 minute, and each one goes away when its part is finished
         if (guideAlpha > 0f) {
@@ -1887,6 +1927,96 @@ public class GameScreen implements Screen {
             shapes.circle(CLOTH_X, CLOTH_Y + 58f, 7f);
         }
         shapes.end();
+    }
+
+    /** A small yellow down arrow that gently bobs above the note until it is clicked. */
+    private void drawKitNoteArrow() {
+        // Centre it over the paper's trapezoid and keep its tip aimed at the note.
+        float x = 1070f;
+        float bob = MathUtils.sin(time * 2.6f) * 4.5f;
+        float tipY = 307f + bob;
+        float shaftW = 5.5f;
+        float shaftH = 15f;
+        float headW = 19f;
+        float headH = 11f;
+
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        // A dark edge keeps the yellow marker readable against the dim tabletop.
+        shapes.setColor(0.12f, 0.09f, 0.025f, 0.9f);
+        shapes.rect(x - shaftW / 2f - 1.5f, tipY + headH - 1f, shaftW + 3f, shaftH + 2f);
+        shapes.triangle(x - headW / 2f - 1.5f, tipY + headH + 1f,
+            x + headW / 2f + 1.5f, tipY + headH + 1f, x, tipY - 1.5f);
+
+        shapes.setColor(1f, 0.78f, 0.12f, 1f);
+        shapes.rect(x - shaftW / 2f, tipY + headH, shaftW, shaftH);
+        shapes.triangle(x - headW / 2f, tipY + headH + 2f,
+            x + headW / 2f, tipY + headH + 2f, x, tipY);
+        shapes.end();
+    }
+
+    /** Draws the small, clickable medkit note lying flat beside the matches. */
+    private void drawKitTableNote(float roomBrightness) {
+        if (listPaper == null) makeListPaper();
+
+        // The soft shadow is offset down/right, following the tabletop plane.
+        game.batch.setColor(0f, 0f, 0f, 0.30f);
+        drawKitNoteQuad(listPixel,
+            KIT_NOTE_BL_X + 3f, KIT_NOTE_BL_Y - 3f,
+            KIT_NOTE_TL_X + 3f, KIT_NOTE_TL_Y - 3f,
+            KIT_NOTE_TR_X + 3f, KIT_NOTE_TR_Y - 3f,
+            KIT_NOTE_BR_X + 3f, KIT_NOTE_BR_Y - 3f);
+
+        game.batch.setColor(roomBrightness * 0.94f, roomBrightness * 0.88f, roomBrightness * 0.70f, 1f);
+        drawKitNoteQuad(listPaper,
+            KIT_NOTE_BL_X, KIT_NOTE_BL_Y,
+            KIT_NOTE_TL_X, KIT_NOTE_TL_Y,
+            KIT_NOTE_TR_X, KIT_NOTE_TR_Y,
+            KIT_NOTE_BR_X, KIT_NOTE_BR_Y);
+
+        // Six short ruled lines, each projected onto the same trapezoid so they
+        // follow the paper's perspective instead of floating as a flat rectangle.
+        game.batch.setColor(0.20f * roomBrightness, 0.16f * roomBrightness, 0.11f * roomBrightness, 0.95f);
+        for (int i = 0; i < 6; i++) {
+            float t = 0.27f + i * 0.105f; // measured down from the top edge
+            drawKitNoteRule(0.22f, 0.78f, t, 1.0f);
+        }
+        game.batch.setColor(Color.WHITE);
+    }
+
+    /** Draws a textured quad in bottom-left, top-left, top-right, bottom-right vertex order. */
+    private void drawKitNoteQuad(Texture texture,
+                                 float blX, float blY, float tlX, float tlY,
+                                 float trX, float trY, float brX, float brY) {
+        float c = game.batch.getPackedColor();
+        float[] v = {
+            blX, blY, c, 0f, 1f,
+            tlX, tlY, c, 0f, 0f,
+            trX, trY, c, 1f, 0f,
+            brX, brY, c, 1f, 1f
+        };
+        game.batch.draw(texture, v, 0, v.length);
+    }
+
+    /** Draws one thin horizontal rule at a normalized height across the paper. */
+    private void drawKitNoteRule(float fromU, float toU, float t, float thickness) {
+        float leftTopX = MathUtils.lerp(KIT_NOTE_TL_X, KIT_NOTE_BL_X, t);
+        float leftTopY = MathUtils.lerp(KIT_NOTE_TL_Y, KIT_NOTE_BL_Y, t);
+        float rightTopX = MathUtils.lerp(KIT_NOTE_TR_X, KIT_NOTE_BR_X, t);
+        float rightTopY = MathUtils.lerp(KIT_NOTE_TR_Y, KIT_NOTE_BR_Y, t);
+
+        float x1 = MathUtils.lerp(leftTopX, rightTopX, fromU);
+        float y1 = MathUtils.lerp(leftTopY, rightTopY, fromU);
+        float x2 = MathUtils.lerp(leftTopX, rightTopX, toU);
+        float y2 = MathUtils.lerp(leftTopY, rightTopY, toU);
+        float dx = x2 - x1, dy = y2 - y1;
+        float len = (float) Math.sqrt(dx * dx + dy * dy);
+        float nx = -dy / len * thickness * 0.5f;
+        float ny = dx / len * thickness * 0.5f;
+        drawKitNoteQuad(listPixel,
+            x1 - nx, y1 - ny,
+            x1 + nx, y1 + ny,
+            x2 + nx, y2 + ny,
+            x2 - nx, y2 - ny);
     }
 
     // ---------- task 7: the checklist ----------

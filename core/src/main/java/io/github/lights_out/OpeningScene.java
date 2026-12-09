@@ -92,6 +92,12 @@ public class OpeningScene implements Screen {
     private float leaveTimer = 0f;
 
     private int index = 0;
+
+    // A one-time lightning strike when the player continues after the brownout/typhoon line.
+    private float openingFlashTimer = -1f;      // -1 = no scripted flash
+    private float openingThunderTimer = -1f;    // delayed rumble after the lightning crack
+    private static final float OPENING_FLASH_DURATION = 0.48f;
+
     private boolean firstVoicePlayed = false;   // the voice of the very first line starts a moment after the scene fades in
     private float firstVoiceDelay = 0f;     // no delay: the voice starts together with the text
     private float charTimer = 0f;
@@ -112,6 +118,61 @@ public class OpeningScene implements Screen {
         game.audio.startOpeningMusic(MUSIC_FAINT, MUSIC_FADE_IN);   // the music starts faint
     }
 
+
+    private void startOpeningLightning() {
+        openingFlashTimer = 0f;
+        openingThunderTimer = 0.16f;
+        game.audio.lightning(1f);   // sharp lightning crack at the exact moment the screen flashes
+    }
+
+    private void updateOpeningLightning(float delta) {
+        if (openingFlashTimer >= 0f) {
+            openingFlashTimer += delta;
+            if (openingFlashTimer >= OPENING_FLASH_DURATION) openingFlashTimer = -1f;
+        }
+        if (openingThunderTimer >= 0f) {
+            openingThunderTimer -= delta;
+            if (openingThunderTimer <= 0f) {
+                openingThunderTimer = -1f;
+                game.audio.thunder(0.62f);
+            }
+        }
+    }
+
+    private void drawOpeningLightningFlash() {
+        if (openingFlashTimer < 0f) return;
+
+        float t = openingFlashTimer;
+        float alpha;
+        if (t < 0.055f) alpha = 0.96f;
+        else if (t < 0.12f) alpha = 0.12f;
+        else if (t < 0.20f) alpha = 0.88f;
+        else alpha = 0.88f * (1f - (t - 0.20f) / (OPENING_FLASH_DURATION - 0.20f));
+
+        alpha = Math.max(0f, Math.min(1f, alpha));
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0.92f, 0.97f, 1f, alpha);
+        shapes.rect(0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
+        shapes.end();
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+
+        // A brief branching bolt is visible during the two brightest pulses.
+        if (t < 0.22f) {
+            float boltAlpha = t < 0.055f ? 0.95f : (t < 0.12f ? 0.35f : 0.9f);
+            shapes.begin(ShapeRenderer.ShapeType.Line);
+            shapes.setColor(0.78f, 0.9f, 1f, boltAlpha);
+            shapes.line(760f, 720f, 690f, 565f);
+            shapes.line(690f, 565f, 735f, 520f);
+            shapes.line(735f, 520f, 610f, 365f);
+            shapes.line(610f, 365f, 665f, 325f);
+            shapes.line(665f, 325f, 535f, 155f);
+            shapes.line(690f, 565f, 565f, 590f);
+            shapes.line(610f, 365f, 485f, 395f);
+            shapes.end();
+        }
+    }
 
     private void onLineChanged() {
         int mode = lines[index].mode;
@@ -134,6 +195,7 @@ public class OpeningScene implements Screen {
     @Override
     public void render(float delta) {
         game.runTime += delta;   // (the opening scene counts too: the time starts when PLAY is clicked)
+        updateOpeningLightning(delta);
         // the radio voice of the first line starts a moment after the scene fades in
         if (!firstVoicePlayed) {
             firstVoiceDelay -= delta;
@@ -153,9 +215,12 @@ public class OpeningScene implements Screen {
             if (!finishedTyping) {
                 charTimer = 9999f;
             } else if (index < lines.length - 1) {
+                int previousIndex = index;
                 index++;
                 charTimer = 0f;
                 onLineChanged();
+                // The player has just clicked Continue after: "Was that a brownout? ... typhoon..."
+                if (previousIndex == 7) startOpeningLightning();
                 return;
             } else {
                 // the last line: not an instant cut. The screen fades to black, and the music fades out slowly.
@@ -189,6 +254,7 @@ public class OpeningScene implements Screen {
         lightning.setEnabled(!leaving && line.mode != 1 && line.cutscene == null);   // the cutscene pictures have their own lighting
         lightning.update(delta);
         lightning.draw(shapes, 0.45f);
+        drawOpeningLightningFlash();   // one strong white lightning flash after the brownout dialogue
 
         // dialogue bar
         Gdx.gl.glEnable(GL20.GL_BLEND);

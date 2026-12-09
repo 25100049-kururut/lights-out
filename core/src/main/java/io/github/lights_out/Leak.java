@@ -1,6 +1,6 @@
 package io.github.lights_out;
 
-/** A puddle on the floor. Clicking it starts the "catch the water drops" minigame. */
+
 public class Leak {
     private static final float PUDDLE_ASPECT = 461f / 598f; // height / width of water_puddle.png
 
@@ -14,11 +14,7 @@ public class Leak {
         this(roomId, x, y, width, width, width * PUDDLE_ASPECT);
     }
 
-    /**
-     * Same, but with its own click area. For a room picture whose puddle is long and flat,
-     * where the normal puddle shape would reach too far above and below it.
-     * (width still decides how big the small bucket is that replaces the puddle.)
-     */
+
     public Leak(String roomId, float x, float y, float width, float hitWidth, float hitHeight) {
         this.roomId = roomId;
         this.x = x;

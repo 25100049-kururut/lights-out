@@ -10,7 +10,6 @@ import com.badlogic.gdx.utils.Align;
 
 import java.util.ArrayDeque;
 
-/** Dialogue bar at the bottom of the screen, styled like the cutscene. Lines type out one by one. */
 public class DialogueBox {
     private static final float CHARS_PER_SECOND = 40f; // same typing speed as the cutscene
     private static final float HOLD_TIME = 2.2f;       // seconds a finished line stays on screen
@@ -32,7 +31,6 @@ public class DialogueBox {
         pm.dispose();
     }
 
-    /** Shows one or more lines, one after another. Replaces whatever is showing. */
     public void say(String... lines) {
         queue.clear();
         for (String l : lines) queue.add(l);
@@ -60,7 +58,6 @@ public class DialogueBox {
         }
     }
 
-    /** Call while the batch is running (between begin and end). */
     public void render(SpriteBatch batch, BitmapFont font) {
         if (!active) return;
         int visible = Math.min(text.length(), (int) (charTimer * CHARS_PER_SECOND));

@@ -2,7 +2,6 @@ package io.github.lights_out;
 
 import com.badlogic.gdx.math.Rectangle;
 
-/** A device that must be unplugged. Clicking the device (or its outlet) opens the minigame. */
 public class Device {
     private final String roomId;
     private final String name;
@@ -16,12 +15,10 @@ public class Device {
         this.rect = new Rectangle(x, y, w, h);
     }
 
-    /** Adds a click area for the wall outlet this device is plugged into. */
     public void setOutlet(float x, float y, float w, float h) {
         outlet = new Rectangle(x, y, w, h);
     }
 
-    /** True if the point is on the device or on its outlet. */
     public boolean contains(float px, float py) {
         return rect.contains(px, py) || (outlet != null && outlet.contains(px, py));
     }

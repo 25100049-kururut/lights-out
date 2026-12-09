@@ -8,7 +8,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 
-/** The "click when the line is in the green" minigame for closing a window. */
+
 public class WindowMinigame {
     public enum Result { NONE, SUCCESS, FAIL }
 
@@ -95,12 +95,7 @@ public class WindowMinigame {
             && x >= BTN_X && x <= BTN_X + BTN_W && y >= BTN_Y && y <= BTN_Y + BTN_H;
     }
 
-    /**
-     * The player pressed the button.
-     * A hit closes the window a step and makes the green smaller.
-     * A miss opens the window a step more and brings the green back to its previous (bigger) size.
-     * The green moves to a new spot after every click.
-     */
+
     public Result press() {
         if (!active || finishing || target == null) return Result.NONE;
 

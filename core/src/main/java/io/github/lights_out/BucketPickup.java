@@ -2,10 +2,6 @@ package io.github.lights_out;
 
 import com.badlogic.gdx.math.Rectangle;
 
-/**
- * The buckets that stand in a room until the player takes them (task 3: you need them to catch the leaks).
- * Clicking the buckets takes them. This class only knows where they are and if they were taken.
- */
 public class BucketPickup {
     private final String roomId;
     private final Rectangle rect;   // click area (world units)
@@ -16,7 +12,6 @@ public class BucketPickup {
         this.rect = rect;
     }
 
-    /** Positions are pixels in a room picture that is imgW x imgH big (for example the 3840x2160 backgrounds). */
     public static BucketPickup fromImage(String roomId, float x1, float y1, float x2, float y2, float imgW, float imgH) {
         float sx = Main.WORLD_WIDTH / imgW;
         float sy = Main.WORLD_HEIGHT / imgH;

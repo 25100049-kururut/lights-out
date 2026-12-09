@@ -10,7 +10,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
 
-/** Pull the plug out of the outlet at the right speed (like the card swipe task). */
+
 public class UnplugMinigame {
     // Layout (world units)
     private static final float OUTLET_LEFT = 240f;     // left side of the outlet
@@ -133,7 +133,7 @@ public class UnplugMinigame {
     public Device getTarget() { return target; }
     public boolean wasTooFast() { return lastTooFast; }
 
-    /** True if the mouse is on the plug (so it can be grabbed). */
+
     public boolean isOverPlug(float x, float y) {
         if (!active || finishing || returning) return false;
         float left = OUTLET_LEFT + OUTLET_H * PLUG_LEFT_FRAC + progress;
@@ -141,14 +141,14 @@ public class UnplugMinigame {
         return x >= left - 10f && x <= left + GRAB_W && y >= bottom && y <= plugY + plugH;
     }
 
-    /** How many times the player failed since the last time this was asked. */
+
     public int takeZaps() {
         int z = zapsPending;
         zapsPending = 0;
         return z;
     }
 
-    /** True once, when the plug has been pulled out correctly. */
+
     public boolean takeFinished() {
         boolean f = finishedEvent;
         finishedEvent = false;
@@ -165,7 +165,7 @@ public class UnplugMinigame {
         sparks.add(s);
     }
 
-    /** The pull was too fast or too slow: sparks, flash, and the plug goes back into the outlet. */
+
     private void fail(boolean tooFast) {
         zapsPending++;
         lastTooFast = tooFast;

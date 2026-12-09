@@ -13,16 +13,7 @@ import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 
-/**
- * Loads the big room pictures in the BACKGROUND while the player is in the menu and in the opening scene,
- * so the game does not freeze (and the storm sound does not stutter) when the game starts.
- *
- * How it works:
- * 1. A helper thread reads and decodes the picture files (this is the slow part and needs no graphics card).
- * 2. Main.render() calls update() every frame. update() sends ONE finished picture to the graphics card per frame.
- * 3. When a room asks for a picture with Preload.texture(), it gets the ready one. If it is not ready yet,
- *    the picture is simply loaded the normal (slow) way, so nothing can break.
- */
+
 public final class Preload {
     private Preload() { }
 
@@ -48,7 +39,7 @@ public final class Preload {
 
     private static String key(String file, boolean mipmap) { return file + (mipmap ? "#m" : "#n"); }
 
-    /** Every big picture the game screen needs right at the start. Call once at the start of the program. */
+
     public static void queueGameAssets() {
         // the rooms
         queue("bedroom_cw_with_firstaid.png", false);
@@ -85,7 +76,7 @@ public final class Preload {
         for (int i = 1; i <= 3; i++) queue("doorknob_" + i + ".png", true);
     }
 
-    /** Asks the helper thread to decode a picture. Safe to call many times for the same picture. */
+
     public static void queue(String file, boolean mipmap) {
         if (!Gdx.files.internal(file).exists()) return;
         String k = key(file, mipmap);
@@ -105,7 +96,7 @@ public final class Preload {
         }
     }
 
-    /** The helper thread: decodes one picture after the other, forever, as new jobs arrive. */
+
     private static void work() {
         while (true) {
             Job job;
@@ -125,7 +116,7 @@ public final class Preload {
         }
     }
 
-    /** Call once per frame from the main thread: sends one finished picture to the graphics card. */
+
     public static void update() {
         Decoded d = decoded.poll();
         if (d == null) return;
@@ -139,15 +130,12 @@ public final class Preload {
         d.pixmap.dispose();
     }
 
-    /** True while pictures are still being loaded in the background. */
+
     public static boolean isBusy() {
         synchronized (pending) { return !pending.isEmpty() || !decoded.isEmpty(); }
     }
 
-    /**
-     * Gives a ready-made texture (the caller must dispose it later, like any texture).
-     * If it is not ready yet, it is loaded the normal way (slower, but it always works).
-     */
+
     public static Texture texture(String file, boolean mipmap) {
         String k = key(file, mipmap);
         Texture t = ready.remove(k);

@@ -7,7 +7,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.IntArray;
 
-/** An object you can find in a drawer. Clicks only count on the visible part of the picture. */
+
 public class Item {
     private static final int MAX_PIXELS = 300;       // pictures are shrunk to this size when loaded
     private static final float SPECK_LIMIT = 0.02f;  // pieces smaller than this share of the main shape are erased
@@ -16,7 +16,7 @@ public class Item {
     private final String file;
     private final boolean hazard;
     private final float longSide;     // size of the item's longest side on screen
-    private final float rotation;     // degrees
+    private float rotation;           // degrees (a sideways knife picture is turned back by 90 in prepare())
     private float cx, cy;             // center position on screen (changes when dragged)
 
     private Texture texture;
@@ -37,10 +37,7 @@ public class Item {
         this.rotation = rotation;
     }
 
-    /**
-     * The slow part of loading: reads the picture, shrinks it, removes stray specks, and crops away the empty space.
-     * It needs no graphics card, so it can run on a helper thread (DrawerView does this in the background).
-     */
+
     public synchronized void prepare() {
         if (prepared) return;
         Pixmap big = new Pixmap(Gdx.files.internal(file));
@@ -76,11 +73,15 @@ public class Item {
         hitMap.drawPixmap(small, 0, 0, minX, minY, w, h);
         small.dispose();
 
+        // the two big knives were drawn standing up, but the picture may also be saved lying sideways (blade on the left,
+        // turned 90 degrees counter-clockwise): turn it back so it always looks the same in the drawer
+        if (w > h && (name.equals("butcher_knife") || name.equals("chef_knife"))) rotation -= 90f;
+
         scale = longSide / Math.max(w, h);
         prepared = true;
     }
 
-    /** Makes the item ready to use (the slow part is skipped if prepare() already did it). Call on the main thread. */
+
     public synchronized void load() {
         prepare();
         if (texture != null) return;
@@ -88,7 +89,7 @@ public class Item {
         texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
     }
 
-    /** Erases tiny pieces that are not connected to the main shape (stray dots and lines). */
+
     private void removeSpecks(Pixmap pm, int width, int height) {
         int[] label = new int[width * height];   // 0 = not part of any piece (yet)
         IntArray sizes = new IntArray();         // sizes.get(i) = pixel count of piece i + 1
@@ -137,7 +138,7 @@ public class Item {
         }
     }
 
-    /** shade: 1 = normal, lower = darker. */
+
     public void draw(SpriteBatch batch, float shade) {
         if (!visible || texture == null) return;
         float dw = w * scale;
@@ -147,7 +148,7 @@ public class Item {
             1f, 1f, rotation, 0, 0, w, h, false, false);
     }
 
-    /** True if the point (x, y) is on a visible part of the item. */
+
     public boolean contains(float x, float y) {
         if (!visible || hitMap == null) return false;
         float dx = x - cx;
@@ -163,10 +164,7 @@ public class Item {
         return (hitMap.getPixel(px, py) & 0xff) > 40;
     }
 
-    /**
-     * True if the point (x, y) touches the SHARP part of the item (e.g. the knife's blade, not its handle).
-     * Always false for harmless items, or if the point is not on the item at all.
-     */
+
     public boolean isSharpAt(float x, float y) {
         if (!hazard || !contains(x, y)) return false;
 
@@ -195,21 +193,19 @@ public class Item {
                 // only the prongs at the top
                 return ny < 0.18f;
             case "butcher_knife":
-                // the cleaver (Butcher_knife.png): the metal blade, not the handle (the slanted line where the handle starts)
-                // and not the thick back of the blade (the right side with the hole)
-                return nx < 0.82f && nx * 0.1219f + ny * 0.9925f < 0.655f;
+                // the cleaver (Butcher_knife.png): the whole metal blade, not the handle (the slanted line where the handle starts)
+                if (w > h) return nx * 0.9925f - ny * 0.1219f < 0.533f;   // picture lying sideways: blade on the left
+                return nx * 0.1219f + ny * 0.9925f < 0.655f;               // picture standing up: blade on top
             case "chef_knife":
                 // the big kitchen knife (Knife2.png): the whole blade, down to the slanted line where the handle starts
-                return nx * 0.4067f + ny * 0.9135f < 0.74f;
+                if (w > h) return nx * 0.9135f - ny * 0.4067f < 0.333f;   // picture lying sideways: blade at the bottom left
+                return nx * 0.4067f + ny * 0.9135f < 0.74f;                // picture standing up: blade at the top left
             default:
                 return true; // unknown sharp item: all of it is sharp
         }
     }
 
-    /**
-     * True if any visible part of this item lies on top of a visible part of the other item.
-     * It checks points on a grid (step = distance between the checked points, in screen units).
-     */
+
     public boolean overlaps(Item other, float step) {
         if (!visible || !other.visible || hitMap == null || other.hitMap == null) return false;
         float dw = w * scale;

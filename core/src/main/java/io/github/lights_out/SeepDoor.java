@@ -2,7 +2,7 @@ package io.github.lights_out;
 
 import com.badlogic.gdx.math.Rectangle;
 
-/** A door that rain water is seeping under. Clicking it (with the cloth) opens the "seal the gap" minigame. */
+
 public class SeepDoor {
     private static final float PUDDLE_DROP = 60f;   // how far the click area reaches down onto the water (room picture pixels)
 
@@ -22,7 +22,7 @@ public class SeepDoor {
         this.doorWidth = doorWidth;
     }
 
-    /** Positions are pixels in the 1920x953 room picture (the same numbers as the door's MainDoor). */
+
     public static SeepDoor fromImage(String roomId, String name, float x1, float y1, float x2, float y2) {
         float sx = Main.WORLD_WIDTH / 1920f;
         float sy = Main.WORLD_HEIGHT / 953f;
@@ -31,7 +31,7 @@ public class SeepDoor {
         return new SeepDoor(roomId, name, r, (x1 + x2) / 2f * sx, (953f - y2) * sy, (x2 - x1) * sx);
     }
 
-    /** Same, for a room picture of any size (for example the new 2048x1152 backgrounds). */
+
     public static SeepDoor fromImage(String roomId, String name, float x1, float y1, float x2, float y2,
                                      float imgW, float imgH) {
         float sx = Main.WORLD_WIDTH / imgW;

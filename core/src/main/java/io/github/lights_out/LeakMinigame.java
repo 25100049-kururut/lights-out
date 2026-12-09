@@ -9,7 +9,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
 
-/** The "move the bucket and catch the water drops" minigame for stopping a leak. */
+
 public class LeakMinigame {
     public static final int CATCHES_NEEDED = 10;   // drops to catch for one puddle
 
@@ -101,7 +101,7 @@ public class LeakMinigame {
         }
     }
 
-    /** A soft round light (pale blue). */
+
     private Texture makeGlow() {
         return makeGlow(0.65f, 0.82f, 1f);
     }
@@ -152,28 +152,28 @@ public class LeakMinigame {
     public boolean isActive() { return active; }
     public Leak getTarget() { return target; }
 
-    /** How many drops were missed since the last time this was asked. */
+
     public int takeMisses() {
         int m = missesPending;
         missesPending = 0;
         return m;
     }
 
-    /** How many drops landed in the bucket since the last time this was asked. */
+
     public int takeCatches() {
         int c = catchesPending;
         catchesPending = 0;
         return c;
     }
 
-    /** How many drops started to fall since the last time this was asked. */
+
     public int takeSpawns() {
         int s = spawnsPending;
         spawnsPending = 0;
         return s;
     }
 
-    /** True once, when the last drop has been caught. */
+
     public boolean takeFinished() {
         boolean f = finishedEvent;
         finishedEvent = false;
@@ -308,7 +308,7 @@ public class LeakMinigame {
         }
     }
 
-    /** Draws a puddle in a room. */
+
     public void drawPuddle(SpriteBatch batch, Leak leak, float shade, float t) {
         float pulse = 0.9f + 0.1f * MathUtils.sin(t * 2f);
         batch.setColor(shade, shade, shade, pulse);
@@ -317,7 +317,7 @@ public class LeakMinigame {
         batch.setColor(Color.WHITE);
     }
 
-    /** Draws the small bucket that replaces a puddle once its leak is stopped. */
+
     public void drawBucketSmall(SpriteBatch batch, Leak leak, float shade) {
         float h = leak.getWidth() * 0.7f;
         float w = h * bucket.getWidth() / bucket.getHeight();
@@ -326,7 +326,7 @@ public class LeakMinigame {
         batch.setColor(Color.WHITE);
     }
 
-    /** Text with a dark shadow, so it can be read on top of the room. */
+
     private void shadowText(SpriteBatch batch, BitmapFont font, String text, float x, float y, float r, float g, float b) {
         font.setColor(0f, 0f, 0f, 0.9f);
         font.draw(batch, text, x + 2f, y - 2f);

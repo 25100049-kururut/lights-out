@@ -8,11 +8,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 
-/**
- * The jumpscare: a split second of black, then the face SLAMS onto the screen together with the scream.
- * It shakes violently, flickers white, has a red/blue colour split, and a layer of white noise (TV static)
- * over everything. Then it quickly fades to black.
- */
+
 public class Jumpscare {
     private static final String[] IMAGE_FILES = {"jumpscare_1.png", "jumpscare.png"}; // the first one that exists is used
 
@@ -98,20 +94,14 @@ public class Jumpscare {
         t = 0f;
     }
 
-    /**
-     * A jumpscare with another picture, for example a tall photo. The picture fills the width of the screen and
-     * the part at focusY (0 = top, 1 = bottom) stays in the middle. The picture is not disposed here.
-     */
+
     public void start(Texture pic, float focusY) {
         start();
         picture = pic;
         pictureFocus = focusY;
     }
 
-    /**
-     * Same, but the picture is not as close: it is pictureHeight screen heights tall (1.25 = a little taller than the
-     * screen, so the whole face fits; 2.0 or more = very close). Use this for a tall photo that is too zoomed in.
-     */
+
     public void start(Texture pic, float focusY, float pictureHeight) {
         start(pic, focusY);
         pictureFit = pictureHeight;

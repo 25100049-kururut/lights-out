@@ -5,11 +5,7 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 
-/**
- * Random lightning. Each strike makes a flash on screen (getFlash / draw), a crack sound at the same
- * moment, and a thunder clap a moment later. Sound is slower than light, so the thunder arrives after
- * the flash: a short delay means the storm is close, a long delay means it is far away.
- */
+
 public class Lightning {
     private final SoundManager audio;
     private final float minWait;
@@ -27,7 +23,7 @@ public class Lightning {
 
     private boolean enabled = true;
 
-    /** firstWait: seconds before the first strike. Then one strike every minWait to maxWait seconds. */
+
     public Lightning(SoundManager audio, float firstWait, float minWait, float maxWait) {
         this.audio = audio;
         this.wait = firstWait;
@@ -35,7 +31,7 @@ public class Lightning {
         this.maxWait = maxWait;
     }
 
-    /** While disabled, no new strikes start (a flash that is already happening finishes). */
+
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
     }
@@ -75,7 +71,7 @@ public class Lightning {
         thunderPending = true;
     }
 
-    /** How bright the flash is right now: 0 (none) to 1 (brightest). */
+
     public float getFlash() {
         if (t < 0f) return 0f;
         float f;
@@ -98,10 +94,7 @@ public class Lightning {
         return MathUtils.clamp(f, 0f, 1f) * strength;
     }
 
-    /**
-     * Draws the flash as a cold white-blue light over the whole screen.
-     * The ShapeRenderer needs its projection matrix set already. maxAlpha: how bright the brightest flash is.
-     */
+
     public void draw(ShapeRenderer shapes, float maxAlpha) {
         float f = getFlash();
         if (f < 0.01f) return;

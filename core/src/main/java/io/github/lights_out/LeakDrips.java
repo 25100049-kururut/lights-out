@@ -10,11 +10,7 @@ import com.badlogic.gdx.utils.Array;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
-/**
- * The little drops that fall from the ceiling of a room onto its puddle.
- * After the leak minigame the leak is still there: the drops keep falling, but now they land in the bucket on the floor.
- * Everything here is only decoration (no clicks, no mistakes).
- */
+
 public class LeakDrips {
     private static final float START_Y = 640f;       // the ceiling spot where a drop forms (world units)
     private static final float GRAVITY = 1700f;      // drops speed up while they fall
@@ -71,7 +67,7 @@ public class LeakDrips {
         glowTex = makeGlow();
     }
 
-    /** A teardrop: pointed at the top, round at the bottom, pale blue with a bright spot. */
+
     private Texture makeDrop() {
         int w = 24, h = 40;
         Pixmap pm = new Pixmap(w, h, Pixmap.Format.RGBA8888);
@@ -95,7 +91,7 @@ public class LeakDrips {
         return t;
     }
 
-    /** A thin soft ring (it is squashed flat and grows to make a ripple on the water). */
+
     private Texture makeRing() {
         int s = 64;
         Pixmap pm = new Pixmap(s, s, Pixmap.Format.RGBA8888);
@@ -114,7 +110,7 @@ public class LeakDrips {
         return t;
     }
 
-    /** A soft round glow (the shine of the drop that is about to fall). */
+
     private Texture makeGlow() {
         int s = 32;
         Pixmap pm = new Pixmap(s, s, Pixmap.Format.RGBA8888);
@@ -133,10 +129,7 @@ public class LeakDrips {
         return t;
     }
 
-    /**
-     * Call every frame. puddleShown: the room picture shows the puddles of leaks that are not stopped yet.
-     * bucketShown: the buckets of stopped leaks are on the floor (so the drops fall into them).
-     */
+
     public void update(float delta, Array<Leak> leaks, String roomId, boolean puddleShown, boolean bucketShown) {
         delta = Math.min(delta, 0.05f);
         if (!roomId.equals(lastRoom)) {   // another room: start fresh
@@ -248,7 +241,7 @@ public class LeakDrips {
         }
     }
 
-    /** Draws the drops, rings and splashes. shade = the brightness of the room. Call between batch.begin() and end(). */
+
     public void render(SpriteBatch batch, float shade) {
         // drops swelling at the ceiling
         for (Source s : sources.values()) {

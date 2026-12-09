@@ -12,15 +12,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 
-/**
- * Sealing a leaking door.
- *
- * Hold the mouse on the gap under the door and drag the cloth along the glowing line to block it.
- * Mistakes (each one costs a chance):
- *   - dragging outside the line
- *   - dragging sloppily and skipping spots (the skipped spots flash red, go back over them)
- * When every spot of the gap is covered, the door is sealed (bottomdoor_towel.png).
- */
+
 public class TowelMinigame {
     // The door picture (3000x1687) and where it is drawn (world units)
     private static final float IMG_W = 1100f;
@@ -162,21 +154,21 @@ public class TowelMinigame {
     public SeepDoor getTarget() { return target; }
     public int getFailReason() { return lastFailReason; }
 
-    /** How many mistakes were made since the last time this was asked. */
+
     public int takeFails() {
         int f = failsPending;
         failsPending = 0;
         return f;
     }
 
-    /** True once each time the cloth has wiped a bit further along the gap (play the splash sound). */
+
     public boolean takeWipe() {
         boolean w = wipeEvent;
         wipeEvent = false;
         return w;
     }
 
-    /** True once, when the gap is completely covered. */
+
     public boolean takeFinished() {
         boolean f = finishedEvent;
         finishedEvent = false;
@@ -200,7 +192,7 @@ public class TowelMinigame {
         else say("YOU SKIPPED A SPOT!", false, 1.4f);
     }
 
-    /** How far along the line (0 to len) the point is, and how far from the line it is. */
+
     private float alongLine(float x, float y) {
         return MathUtils.clamp((x - ax) * dx + (y - ay) * dy, 0f, len);
     }
@@ -215,7 +207,7 @@ public class TowelMinigame {
         return MathUtils.clamp((int) (t / len * BINS), 0, BINS - 1);
     }
 
-    /** Covers every spot between two places on the line. */
+
     private void cover(float t0, float t1) {
         int a = binOf(Math.min(t0, t1)), b = binOf(Math.max(t0, t1));
         for (int i = a; i <= b; i++) {
@@ -226,7 +218,7 @@ public class TowelMinigame {
         }
     }
 
-    /** True if there are uncovered spots between covered ones (the player skipped them). */
+
     private boolean hasSkippedSpots() {
         int first = -1, last = -1;
         for (int i = 0; i < BINS; i++) {
@@ -328,7 +320,7 @@ public class TowelMinigame {
         }
     }
 
-    /** The cloth on the storage room floor (centre x, y and width). */
+
     public void drawFloorCloth(SpriteBatch batch, float cx, float cy, float width, float shade) {
         float h = width * clothFloor.getRegionHeight() / clothFloor.getRegionWidth();
         batch.setColor(shade, shade, shade, 1f);

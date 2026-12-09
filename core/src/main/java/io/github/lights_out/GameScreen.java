@@ -470,7 +470,6 @@ public class GameScreen implements Screen {
         return n;
     }
 
-    /** A mistake: costs chances, and at 0 chances the jumpscare starts. line = what you say. */
     private void fail(int count, String line) {
         mistakes += count;
         chances = Math.max(0, chances - count);
@@ -488,7 +487,7 @@ public class GameScreen implements Screen {
         }
     }
 
-    /** A task was finished: you get some chances back (never more than the maximum). */
+
     private void gainChances() {
         chances = Math.min(MAX_CHANCES, chances + CHANCES_PER_TASK);
         game.audio.play("sfx_bell", 0.9f);   // a whole task finished: bell
@@ -499,12 +498,7 @@ public class GameScreen implements Screen {
         startJumpscare("IT FOUND YOU", "You made too many mistakes. It heard every one.");
     }
 
-    /**
-     * The hidden clock. It starts the moment a task starts (the objective changes) and runs the whole time,
-     * inside and outside the minigames, until the task is finished. At TASK_TIME seconds: jumpscare.
-     * Only the tasks that have minigames are timed (windows, leaks, plugs, doors, seeps, medkit).
-     * After 1 minute the guide circles appear, and the soft heartbeat starts (see updateAudioMood).
-     */
+
     private void updateTaskClock(float delta) {
         if (currentTask != clockTask) {   // a new task just started: the clock starts from 0
             clockTask = currentTask;
@@ -527,10 +521,7 @@ public class GameScreen implements Screen {
         game.audio.play("sfx_laugh", vol, pitch, MathUtils.random(-0.7f, 0.7f));
     }
 
-    /**
-     * Task 8: when it gets intense, the laughter goes crazy and more and more horror sounds join in.
-     * Everything gets closer together and louder until the end of the minute.
-     */
+
     private void updateHeadsHorror(float delta) {
         if (laughCooldown > 0f) laughCooldown -= delta;
         if (!headsGame.isActive() || survived || !headsGame.isFast()) return;   // (before that: only the laughs when you click)
@@ -571,13 +562,11 @@ public class GameScreen implements Screen {
         }
     }
 
-    /** Stops the laughter and the horror sounds of task 8 (a face reached you, or you survived). */
     private void stopHeadsSounds() {
         game.audio.stopEffect("sfx_laugh");
         for (String name : HEAD_HORROR) game.audio.stopEffect(name);
     }
 
-    /** Task 8: you walk into storage room 1 and the lights go out. */
     private void startDark() {
         darkStarted = true;
         laughCooldown = 0f;
@@ -588,7 +577,6 @@ public class GameScreen implements Screen {
             "Something is coming. Click the faces to make them go away!");
     }
 
-    /** The ??? button of the pause menu: the jumpscare with the picture of your choice, without losing the game. */
     private void startMenuScare() {
         if (menuScareFace == null && Gdx.files.internal(MENU_SCARE_FILE).exists()) {
             menuScareFace = new Texture(Gdx.files.internal(MENU_SCARE_FILE), true);
@@ -603,7 +591,6 @@ public class GameScreen implements Screen {
         startJumpscare(title, text, null, 0.5f);
     }
 
-    /** A jumpscare with its own picture (the faces of task 8). pic = null: the normal one. */
     private void startJumpscare(String title, String text, Texture pic, float focusY) {
         drawers.close();
         headsGame.stop();
@@ -631,7 +618,6 @@ public class GameScreen implements Screen {
         else jumpscare.start();
     }
 
-    /** A window of the current room under the mouse. wantClosed: look for closed or open ones. */
     private GameWindow windowAt(float x, float y, boolean wantClosed) {
         if (!windowsActive) return null;
         for (GameWindow w : windows) {
@@ -642,7 +628,6 @@ public class GameScreen implements Screen {
         return null;
     }
 
-    /** The picture of the current room: the one with the puddle while its leak is not stopped (if the room has one). */
     private com.badlogic.gdx.graphics.Texture roomPicture() {
         // kitchen and living room: from the storm until the leaks task is finished the pictures always have the leak
         // (windows open -> open window picture, windows closed -> closed window picture, both with the leak)
@@ -688,7 +673,6 @@ public class GameScreen implements Screen {
         return current.getTexture();
     }
 
-    /** A puddle (or the bucket that replaced it) of the current room under the mouse. */
     private Leak leakAt(float x, float y) {
         if (currentTask < 2) return null;
         for (Leak l : leaks) {
@@ -697,7 +681,6 @@ public class GameScreen implements Screen {
         return null;
     }
 
-    /** A device (or its outlet) of the current room under the mouse, once the unplug task has started. */
     private Device deviceAt(float x, float y) {
         if (currentTask < 3) return null;
         for (Device d : devices) {
@@ -706,7 +689,6 @@ public class GameScreen implements Screen {
         return null;
     }
 
-    /** A main door of the current room under the mouse, once the lock-the-doors task has started. */
     private MainDoor doorAt(float x, float y) {
         if (currentTask < 4) return null;
         for (MainDoor d : doors) {
@@ -715,7 +697,6 @@ public class GameScreen implements Screen {
         return null;
     }
 
-    /** A seeping door of the current room under the mouse, once the rain water task has started. */
     private SeepDoor seepAt(float x, float y) {
         if (currentTask < 5) return null;
         for (SeepDoor d : seepDoors) {
@@ -724,13 +705,11 @@ public class GameScreen implements Screen {
         return null;
     }
 
-    /** True if the mouse is over the cloth in storage room 1 (until it is picked up). */
     private boolean clothAt(float x, float y) {
         if (currentTask < 5 || hasCloth || !current.getId().equals("storage1")) return false;
         return Math.abs(x - CLOTH_X) <= CLOTH_W / 2f + 10f && Math.abs(y - CLOTH_Y) <= 55f;
     }
 
-    /** True if the mouse is over the buckets in storage room 1 (task 3, until they are taken). */
     private boolean bucketAt(float x, float y) {
         if (currentTask != 2 || bucketPickup.isTaken() || !current.getId().equals(bucketPickup.getRoomId())) return false;
         return bucketPickup.contains(x, y);
@@ -742,7 +721,6 @@ public class GameScreen implements Screen {
         return n;
     }
 
-    /** The medkit in the bedroom (next to the bed) while task 7 is going (after it is packed, the picture has no kit any more). */
     private boolean medkitAt(float x, float y) {
         return currentTask == 6 && current.getId().equals("bedroom") && MEDKIT_AREA.contains(x, y);
     }
@@ -759,7 +737,6 @@ public class GameScreen implements Screen {
         }
     }
 
-    /** A medkit material was grabbed from a drawer or cabinet. Returns true if it was collected. */
     private boolean collectKitItem(Item item) {
         int idx = MedkitMinigame.indexOf(item.getName());
         if (idx < 0 || kitFound[idx]) return false;
@@ -768,7 +745,6 @@ public class GameScreen implements Screen {
         return true;
     }
 
-    /** A medkit material went into the bag (from a drawer, or the matches from the kitchen table). */
     private void takeKitMaterial(int idx) {
         kitFound[idx] = true;
         game.audio.play("sfx_pickup");
@@ -781,7 +757,6 @@ public class GameScreen implements Screen {
         }
     }
 
-    /** The box of matches on the kitchen table (until it is picked up). */
     private boolean matchOnTable() {
         return current.getId().equals("kitchen") && !kitFound[MATCH_INDEX];
     }
@@ -790,7 +765,6 @@ public class GameScreen implements Screen {
         return matchOnTable() && Math.abs(x - MATCH_X) <= MATCH_W / 2f + 8f && Math.abs(y - MATCH_Y) <= MATCH_H / 2f + 10f;
     }
 
-    /** The player grabbed an item inside a drawer. */
     private void onGrab(Item item, float x, float y) {
         // medkit task: clicking something that is NOT part of the medkit (knife, plates, tupperware...) = wrong answer
         boolean wrongKitItem = currentTask == 6 && !item.getName().equals("flashlight")
@@ -847,7 +821,6 @@ public class GameScreen implements Screen {
         }
     }
 
-    /** The lightning strikes, the wind howls: the windows are about to blow open. */
     private void startWindowBlast() {
         blastT = 0f;
         blastSwapped = false;
@@ -876,7 +849,6 @@ public class GameScreen implements Screen {
         if (blastT >= BLAST_TIME) blastT = -1f;
     }
 
-    /** How white the screen is during the blast: 0 to 1 (it flashes, flickers once, then fades). */
     private float blastFlash() {
         if (blastT < 0f) return 0f;
         float t = blastT;
@@ -898,7 +870,6 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
-    /** The player pressed the CLOSE button in the window minigame. */
     private void onWindowPress() {
         GameWindow w = minigame.getTarget();
         WindowMinigame.Result result = minigame.press();
@@ -1607,7 +1578,6 @@ public class GameScreen implements Screen {
         }
     }
 
-    /** The tutorial slide that fits what the player is doing: the minigame that is open, otherwise the first slide. */
     private int tutorialSlideForContext() {
         if (minigame.isActive()) return Tutorial.WINDOWS;
         if (leakGame.isActive()) return Tutorial.LEAKS;
@@ -1620,14 +1590,7 @@ public class GameScreen implements Screen {
         return Tutorial.NAVIGATE;
     }
 
-    /**
-     * The storm sound follows the story: rain and wind get loud while the windows are blown open,
-     * the horror drone and the scary music grow as the chances run out, and a heartbeat starts when you are nearly caught.
-     */
-    /**
-     * The storm recording gets a little louder while the windows are blown open, and a heartbeat
-     * starts when you are nearly caught. There is no other background sound.
-     */
+
     private void updateAudioMood() {
         boolean windowsOpen = windowsActive && closedCount() < windows.size;
         game.audio.setMood(windowsOpen ? 1.0f : 0.72f, 0f, 0f);
@@ -1653,7 +1616,6 @@ public class GameScreen implements Screen {
         game.audio.setTimerHeartbeat(beatInterval, beatVolume);
     }
 
-    /** Sounds that repeat by themselves during a task: crackling outlets. (No dripping sound in the leak task any more.) */
     private void updateTaskSounds(float delta) {
         // task 4: the wet outlet crackles while you try to unplug it
         if (unplugGame.isActive()) {
@@ -1665,7 +1627,6 @@ public class GameScreen implements Screen {
         }
     }
 
-    /** Seconds as a clock: 75 -> "1:15", 901 -> "15:01", 4090 -> "1:08:10". */
     private static String formatTime(float seconds) {
         int total = Math.max(0, (int) seconds);
         int h = total / 3600;
@@ -1676,7 +1637,6 @@ public class GameScreen implements Screen {
         return m + ":" + ss;
     }
 
-    /** The lost-game screen. The jumpscare plays first if you ran out of chances. */
     private void renderGameOver(float delta) {
         viewport.apply();
         Gdx.graphics.setSystemCursor(Cursor.SystemCursor.Arrow);
@@ -1746,12 +1706,10 @@ public class GameScreen implements Screen {
         }
     }
 
-    /** 0 when the dread starts (half of the time used), 1 when the time is up. */
     private float dreadLevel() {
         return MathUtils.clamp((timerDanger - DREAD_START) / (1f - DREAD_START), 0f, 1f);
     }
 
-    /** The screen gets darker and redder, and pulses at the speed of the heartbeat, as the time for the task runs out. */
     private void drawTimerDread(float delta) {
         float t = dreadLevel();
         if (t <= 0f) {
@@ -1782,10 +1740,6 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
-    /**
-     * White noise (TV static) over the whole screen while the figure stands in storage room 2.
-     * It is strongest when the figure pops out, and it flickers all the time.
-     */
     private void drawGhostNoise() {
         if (ghostTimer < 0f || !current.getId().equals("storage2")) return;
 
@@ -1820,7 +1774,6 @@ public class GameScreen implements Screen {
         game.batch.end();
     }
 
-    /** Dark red edges that grow stronger as the chances run out. */
     private void drawVignette() {
         float strength = (1f - (float) chances / MAX_CHANCES) * 0.55f;
         if (chances <= LOW_CHANCES) strength *= 0.8f + 0.2f * MathUtils.sin(time * 6f);
@@ -1839,7 +1792,6 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
-    /** Guide circles above the devices (and their outlets) of this room that are still plugged in. */
     private void drawDeviceMarks() {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         for (Device d : devices) {
@@ -1861,7 +1813,6 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
-    /** Task 3, before the buckets are taken: a guide circle above them in storage room 1. */
     private void drawBucketMark() {
         if (bucketPickup.isTaken() || !current.getId().equals(bucketPickup.getRoomId())) return;
         Rectangle r = bucketPickup.getRect();
@@ -1872,7 +1823,6 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
-    /** Task 5, before the key is found: a guide circle on the small kitchen drawer that holds it. */
     private void drawKeyMark() {
         int box = drawers.getKeyBox();
         if (!drawers.isKeyInDrawer() || !BOX_ROOM[box].equals(current.getId())) return;
@@ -1882,7 +1832,6 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
-    /** Guide circles above the main doors of this room that are still unlocked. */
     private void drawDoorMarks() {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         for (MainDoor d : doors) {
@@ -1895,10 +1844,7 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
-    /**
-     * Guide water-drops above the doors the rain water still seeps under.
-     * A yellow circle also shows where the cloth is, until you pick it up.
-     */
+
     private void drawSeepMarks() {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         for (SeepDoor d : seepDoors) {
@@ -1918,7 +1864,6 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
-    /** Task 7: yellow dots where a medkit material is still hiding, then on the medkit once everything is found. */
     private void drawKitMarks() {
         if (currentTask != 6) return;
         shapes.begin(ShapeRenderer.ShapeType.Filled);
@@ -1948,7 +1893,6 @@ public class GameScreen implements Screen {
         }
     }
 
-    /** Dark shadow at the screen edge. As the mouse gets close, the shadow lifts and a faint light appears. */
     private void drawEdgeShade(boolean left, float reveal) {
         float h = Main.WORLD_HEIGHT;
 

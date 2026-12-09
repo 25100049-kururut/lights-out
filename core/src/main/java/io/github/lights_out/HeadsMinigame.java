@@ -8,20 +8,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
 
-/**
- * Task 8: survive in the pitch black storage room.
- *
- * Faces fade in out of the dark, sometimes two or three at the same time. Click a face to make it go away
- * (more will come back later). You have CLICK_TIME seconds for each face. A face that is not clicked in time
- * reaches you: that is the jumpscare, with the full picture (head_1.jpeg, head_2.jpeg, head_3.jpeg).
- * After SURVIVE_TIME seconds the faces are gone and you made it.
- *
- * - The background is pure black. The faces are the ones that glitch (colour split, sliced pieces, blocks, flicker).
- * - The faces are dark. After BLINK_AFTER seconds on screen a face starts to blink red.
- * - Some faces are smaller, as if they were far away (and harder to click).
- * - From RAMP_START seconds the faces slowly come faster and get bigger.
- * - From INTENSE_AFTER seconds it gets intense: they come even faster, shake and jolt rapidly, and glitch much more.
- */
+
 public class HeadsMinigame {
     // Rules
     public static final float SURVIVE_TIME = 60f;      // how long you have to survive (seconds)
@@ -64,7 +51,7 @@ public class HeadsMinigame {
 
     private static final String[] CUT_FILES = {"head_cut_1.png", "head_cut_2.png", "head_cut_3.png"};
     private static final String[] SCARE_FILES = {"head_1.jpeg", "head_2.jpeg", "head_3.jpeg"};
-    /** For the jumpscare: which part of each tall picture stays in the middle of the screen (0 = top, 1 = bottom). */
+
     public static final float[] SCARE_FOCUS = {0.42f, 0.55f, 0.57f};
 
     private enum Phase { PLAY, ENDING, LOST }
@@ -113,7 +100,7 @@ public class HeadsMinigame {
         }
     }
 
-    /** The lights are gone: the dark starts. */
+
     public void start() {
         for (int i = 0; i < scare.length; i++) {
             if (scare[i] == null) {   // (done now, while the screen is black, so nothing freezes later)
@@ -134,7 +121,7 @@ public class HeadsMinigame {
         finishedEvent = false;
     }
 
-    /** Stops the dark (the pictures stay loaded: the jumpscare may still need them). */
+
     public void stop() {
         active = false;
         heads.clear();
@@ -142,50 +129,50 @@ public class HeadsMinigame {
 
     public boolean isActive() { return active; }
 
-    /** True in the intense part (from INTENSE_AFTER seconds). */
+
     public boolean isFast() { return elapsed >= INTENSE_AFTER; }
 
-    /** 0 before RAMP_START, then slowly up to 1 at INTENSE_AFTER. */
+
     private float ramp() {
         return MathUtils.clamp((elapsed - RAMP_START) / (INTENSE_AFTER - RAMP_START), 0f, 1f);
     }
 
     public float getElapsed() { return elapsed; }
 
-    /** How intense it is: 0 before the ramp, up to 0.4 when the intense part starts, then up to 1 at the end of the minute. */
+
     public float getIntensity() {
         if (elapsed < INTENSE_AFTER) return 0.4f * ramp();
         return 0.4f + 0.6f * MathUtils.clamp((elapsed - INTENSE_AFTER) / (SURVIVE_TIME - INTENSE_AFTER), 0f, 1f);
     }
 
-    /** 0 until the intense part starts, then slowly up to 1 at the end of the minute. */
+
     public float getCrazy() {
         return MathUtils.clamp((elapsed - INTENSE_AFTER) / (SURVIVE_TIME - INTENSE_AFTER), 0f, 1f);
     }
     public Texture getScareTexture(int type) { return scare[type]; }
 
-    /** Faces that appeared since the last time this was asked (for the sound). */
+
     public int takeSpawns() {
         int n = spawnsPending;
         spawnsPending = 0;
         return n;
     }
 
-    /** Faces the player clicked away since the last time this was asked (for the sound). */
+
     public int takeBanished() {
         int n = banishedPending;
         banishedPending = 0;
         return n;
     }
 
-    /** The type (0 to 2) of the face that reached you, or -1. True once: this is the jumpscare. */
+
     public int takeScare() {
         int t = scareType;
         scareType = -1;
         return t;
     }
 
-    /** True once, when the time is over and you survived. */
+
     public boolean takeFinished() {
         boolean f = finishedEvent;
         finishedEvent = false;
@@ -213,7 +200,7 @@ public class HeadsMinigame {
         return dx * dx + dy * dy <= 1f;
     }
 
-    /** The face on top (the one that came last) under the mouse. */
+
     private Head headAt(float mx, float my) {
         for (int i = heads.size - 1; i >= 0; i--) {
             if (overHead(heads.get(i), mx, my)) return heads.get(i);
@@ -272,7 +259,7 @@ public class HeadsMinigame {
         for (int i = 0; i < count && aliveCount() < MAX_HEADS; i++) spawnOne();
     }
 
-    /** Seconds until the next wave: slowly shorter from RAMP_START, much shorter from INTENSE_AFTER. */
+
     private float nextGap() {
         if (isFast()) return MathUtils.random(GAP_MIN_INTENSE, GAP_MAX_INTENSE);
         float ramp = ramp();
@@ -361,11 +348,7 @@ public class HeadsMinigame {
         batch.end();
     }
 
-    /**
-     * One face: dark, blinking red after a while, shaking when it is close, and glitching.
-     * A glitch frame has a red and a cyan copy pushed apart, the face cut into pieces that slide sideways,
-     * bright blocks on top, and now and then the face flickers away for a moment.
-     */
+
     private void drawHead(SpriteBatch batch, Head h) {
         float p = MathUtils.clamp(h.age / h.limit, 0f, 1f);
         float urgency = MathUtils.clamp((p - 0.5f) / 0.5f, 0f, 1f);   // 0 for the first half of its time, 1 at the end
@@ -454,10 +437,7 @@ public class HeadsMinigame {
         }
     }
 
-    /**
-     * Draws the face. cutUp = false: in one piece. cutUp = true: in STRIPS horizontal pieces, each one moved sideways
-     * by stripShift[i] (all pieces turn together around the middle of the face, so the tilt stays right).
-     */
+
     private void drawStrips(SpriteBatch batch, Texture t, float cx, float cy, float w, float h, float rot, boolean cutUp) {
         if (!cutUp) {
             batch.draw(t, cx - w / 2f, cy - h / 2f, w / 2f, h / 2f, w, h, 1f, 1f, rot,

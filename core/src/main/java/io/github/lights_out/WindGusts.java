@@ -8,12 +8,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Array;
 
-/**
- * Task 2 (close the windows): wind blowing into the house through every window that is still open.
- * A light breeze all the time (curved streaks of air, bits of leaves, sprays of rain), and now and then a strong gust
- * that bursts in with a glow around the window. The more open a window is, the stronger its wind.
- * It stops by itself when the window gets closed. Everything here is only decoration.
- */
+
 public class WindGusts {
     private static final int TRAIL = 14;                 // points in the tail of one streak of air
     private static final float TRAIL_STEP = 0.028f;      // seconds between two points of the tail
@@ -75,14 +70,14 @@ public class WindGusts {
         g.dispose();
     }
 
-    /** If a strong gust started in this frame: how strong (0 to 1) so the screen can play a whoosh. 0 = no gust. */
+
     public float takeGustSound() {
         float s = gustSound;
         gustSound = 0f;
         return s;
     }
 
-    /** How strong the wind of a window is: 0 when it is closed, up to 1 when it is wide open. */
+
     private float strength(GameWindow w) {
         return MathUtils.clamp(w.getShown() / GameWindow.MAX_LEVEL, 0f, 1f);
     }
@@ -199,7 +194,7 @@ public class WindGusts {
         }
     }
 
-    /** The direction the wind blows: away from the middle of the window, towards the room (and a bit to the side and down). */
+
     private void spawnStreak(Rectangle r, float st, boolean gust) {
         if (streaks.size >= MAX_STREAKS) return;
         Streak s = new Streak();
@@ -271,7 +266,7 @@ public class WindGusts {
         batch.draw(pixel, v, 0, 20);
     }
 
-    /** Draws the wind of the room you are in. shade = the brightness of the room. Call between batch.begin() and end(). */
+
     public void render(SpriteBatch batch, float shade) {
         // the glow around a window when a gust bursts in
         for (Haze h : hazes) {

@@ -13,11 +13,7 @@ import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 
-/**
- * The screen after the "IT FOUND YOU" screen: a picture of how you died, a real-life storm safety tip at the top-left
- * and after a few seconds it goes back to the main menu.
- * Every task has its own picture and tip.
- */
+
 public class FailScreen implements Screen {
     // index = task you failed (0 = task 1 ... 7 = task 8). null = no picture (black screen)
     private static final String[] PICTURES = {

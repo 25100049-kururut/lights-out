@@ -6,7 +6,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 
-/** The 5 window pictures (window_0 = closed ... window_4 = wide open). Fades smoothly between them. */
+
 public class WindowFrames {
     private static final int FRAMES = 5;
 
@@ -27,11 +27,7 @@ public class WindowFrames {
         }
     }
 
-    /**
-     * Draws a window. (x, y, w, h) is where the CLOSED window sits. The open shutters
-     * swing out past that box. level: 0 = closed ... 4 = wide open (decimals blend two pictures).
-     * shade: 1 = normal, lower = darker.
-     */
+
     public void draw(SpriteBatch batch, float level, float x, float y, float w, float h, float shade) {
         float sx = w / CLOSED_W;
         float sy = h / CLOSED_H;

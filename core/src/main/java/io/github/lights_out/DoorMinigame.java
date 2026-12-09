@@ -12,16 +12,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 
-/**
- * Locking a main door.
- *
- * Phase 1: spam CLICK or SPACE to fill the bar before it empties completely (empty = jumpscare).
- * Phase 2: a dial with a spinning red line. Press the letter in the middle while the line is
- *          inside the white zone. Do it CHECKS_NEEDED times to lock the door.
- *          A mistake gives the fail effect and sends you back to phase 1 (fill the bar again).
- *
- * The doorknob picture changes as the checks are passed (see FRAME_FOR_SUCCESS).
- */
+
 public class DoorMinigame {
     // Layout (world units)
     private static final float KNOB_CX = 640f, KNOB_CY = 360f, KNOB_SIZE = 440f;  // the doorknob picture: in the middle of the screen
@@ -38,7 +29,7 @@ public class DoorMinigame {
 
     // Rules
     private static final int CHECKS_NEEDED = 3;                // letters to get right in a row
-    /** Which doorknob picture (0 to 2) is shown after 0, 1, 2 and 3 checks passed. */
+
     private static final int[] FRAME_FOR_SUCCESS = {0, 1, 2, 2};
 
     // Phase 1: the spam bar
@@ -143,21 +134,18 @@ public class DoorMinigame {
     public MainDoor getTarget() { return target; }
     public int getFailReason() { return lastFailReason; }
 
-    /** How many mistakes were made since the last time this was asked. */
     public int takeFails() {
         int f = failsPending;
         failsPending = 0;
         return f;
     }
 
-    /** True once, when the door has been locked. */
     public boolean takeFinished() {
         boolean f = finishedEvent;
         finishedEvent = false;
         return f;
     }
 
-    /** True once, when the bar ran completely empty (jumpscare!). */
     public boolean takeDrained() {
         boolean d = drainedEvent;
         drainedEvent = false;
@@ -224,7 +212,6 @@ public class DoorMinigame {
         }
     }
 
-    /** A letter key pressed this frame (the right one wins if several were pressed), or -1. */
     private int pressedLetter() {
         int other = -1;
         for (int k = Input.Keys.A; k <= Input.Keys.Z; k++) {

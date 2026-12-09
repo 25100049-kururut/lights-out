@@ -14,13 +14,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
-/**
- * One menu class for two menus:
- *  - the PAUSE menu (ESC in the game): Continue, Main Menu, Restart, ??? and a volume slider.
- *  - the SETTINGS menu (landing page): the volume slider, ??? and Back.
- * The menu does not change screens itself: update() tells the screen which button was clicked (an Action).
- * The volume is saved, so it is the same the next time the game starts.
- */
+
 public class PauseMenu {
     public enum Action { NONE, CONTINUE, MAIN_MENU, RESTART, SCARE, BACK }
 
@@ -111,7 +105,7 @@ public class PauseMenu {
 
     public boolean isOpen() { return open; }
 
-    /** A picture of what is on the screen right now (for the background of the menu). null = no picture. */
+
     public static TextureRegion capture(Viewport viewport) {
         try {
             return ScreenUtils.getFrameBufferTexture(viewport.getScreenX(), viewport.getScreenY(),
@@ -130,7 +124,7 @@ public class PauseMenu {
         Gdx.graphics.setSystemCursor(Cursor.SystemCursor.Arrow);
     }
 
-    /** (The picture stays until the next open(), so the menu can still be drawn once in the frame where it closed.) */
+
     public void close() {
         open = false;
         dragging = false;
@@ -144,7 +138,7 @@ public class PauseMenu {
 
     // ---------------------------------------------------------------- input
 
-    /** Call every frame while the menu is open. Returns the button that was clicked (or NONE). */
+
     public Action update(float delta, float mx, float my, boolean justTouched, boolean touched) {
         if (!open) return Action.NONE;
 
@@ -184,7 +178,7 @@ public class PauseMenu {
         return result;
     }
 
-    /** The slider was let go: remember the volume and play a click, so you can hear how loud it is. */
+
     private void finishDrag() {
         com.badlogic.gdx.Preferences prefs = Gdx.app.getPreferences("lightsout");
         prefs.putFloat("volume", game.audio.getVolume());
@@ -194,16 +188,13 @@ public class PauseMenu {
 
     // ---------------------------------------------------------------- drawing
 
-    /** (SpriteBatch.end() switches blending off, so it is switched on again before every shape.) */
+
     private void blend() {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     }
 
-    /**
-     * Draws the menu. clearFirst = true: the menu draws the whole screen (the picture of the game, dimmed).
-     * clearFirst = false: the screen behind was already drawn by the caller, the menu only dims it.
-     */
+
     public void render(Matrix4 proj, float mx, float my, boolean clearFirst) {
         if (clearFirst) ScreenUtils.clear(0.02f, 0.02f, 0.03f, 1f);
         shapes.setProjectionMatrix(proj);

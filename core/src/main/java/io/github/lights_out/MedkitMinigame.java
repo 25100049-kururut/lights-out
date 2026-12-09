@@ -11,11 +11,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.IntArray;
 
-/**
- * Task 7: pack the emergency kit.
- * Every material has an outline inside the open medkit. Drag each material into its own outline.
- * Dropping it in the wrong outline is a mistake. Dropping it anywhere else just sends it back to the tray.
- */
+
 public class MedkitMinigame {
     // ---- the six materials: name, label (for dialogue), picture ----
     public static final String[] NAMES = {"pills", "thermometer", "alcohol", "matches", "bandage", "bandaid"};
@@ -97,7 +93,7 @@ public class MedkitMinigame {
 
     // ---------- helpers other classes can use ----------
 
-    /** Which material this item name is (0 to 5), or -1 if it is not a medkit material. */
+
     public static int indexOf(String name) {
         for (int i = 0; i < NAMES.length; i++) if (NAMES[i].equals(name)) return i;
         return -1;
@@ -109,7 +105,7 @@ public class MedkitMinigame {
 
     // ---------- loading ----------
 
-    /** Starts the slow part of loading on a helper thread (call this when the game screen starts). */
+
     public void prepareInBackground() {
         if (prepThread != null || loaded) return;
         prepThread = new Thread(new Runnable() {
@@ -214,7 +210,7 @@ public class MedkitMinigame {
         }
     }
 
-    /** Loads a picture, shrinks it, erases stray specks and crops the empty space around it. */
+
     private static Pixmap loadTrimmed(String file) {
         Pixmap big = new Pixmap(Gdx.files.internal(file));
         float s = Math.min(1f, (float) MAX_PIXELS / Math.max(big.getWidth(), big.getHeight()));
@@ -251,7 +247,7 @@ public class MedkitMinigame {
         return out;
     }
 
-    /** Erases tiny pieces that are not connected to the main shape (stray dots and lines). */
+
     private static void removeSpecks(Pixmap pm, int width, int height) {
         int[] label = new int[width * height];
         IntArray sizes = new IntArray();
@@ -298,7 +294,7 @@ public class MedkitMinigame {
         }
     }
 
-    /** Makes the outline of a picture: a bright line around its shape and a faint fill inside. */
+
     private static Pixmap makeOutline(Pixmap src) {
         int w = src.getWidth(), h = src.getHeight();
         boolean[] solid = new boolean[w * h];
@@ -355,24 +351,24 @@ public class MedkitMinigame {
     public boolean isDone() { return placedCount >= NAMES.length; }
     public int placedCount() { return placedCount; }
 
-    /** How many materials were put in their outline since the last time this was asked. */
+
     public int takePlaced() {
         int n = placedPending;
         placedPending = 0;
         return n;
     }
 
-    /** How many wrong outlines were used since the last time this was asked. */
+
     public int takeFails() {
         int n = failsPending;
         failsPending = 0;
         return n;
     }
 
-    /** The label of the last material that was put in the wrong outline. */
+
     public String getLastWrong() { return lastWrong; }
 
-    /** True once, when the last material is in place. */
+
     public boolean takeFinished() {
         boolean f = finishedEvent;
         finishedEvent = false;
@@ -393,7 +389,7 @@ public class MedkitMinigame {
         return null;
     }
 
-    /** True if the mouse is over a material that can be picked up (for the hand cursor). */
+
     public boolean isOverPiece(float x, float y) {
         return active && !closing && (dragged != null || pieceAt(x, y) != null);
     }

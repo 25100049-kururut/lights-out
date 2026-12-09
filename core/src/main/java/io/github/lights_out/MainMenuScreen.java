@@ -107,7 +107,7 @@ public class MainMenuScreen implements Screen {
         }
     }
 
-    /** Makes a soft round glow (bright in the middle, fading to nothing at the edge). */
+
     private Texture makeGlowTexture(int size) {
         Pixmap pm = new Pixmap(size, size, Pixmap.Format.RGBA8888);
         float c = size / 2f;
@@ -242,10 +242,7 @@ public class MainMenuScreen implements Screen {
         if (starting) updateStart(delta);
     }
 
-    /**
-     * PLAY was clicked: a loud lightning crack with a bright white flash, then the screen fades to black,
-     * and only then the next screen starts (it fades in from black).
-     */
+
     private void updateStart(float delta) {
         startTime += delta;
 
@@ -288,7 +285,7 @@ public class MainMenuScreen implements Screen {
         }
     }
 
-    /** The ??? button: the jumpscare (nothing is lost, the landing page comes back afterwards). */
+
     private void startScare() {
         settingsMenu.close();
         if (scare == null) {
@@ -303,7 +300,7 @@ public class MainMenuScreen implements Screen {
         else scare.start();
     }
 
-    /** Returns true if this screen was left right away (so render() must stop). */
+
     private boolean choose(int index) {
         game.audio.play("sfx_click");
         if (index == 0) {

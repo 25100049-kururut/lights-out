@@ -10,19 +10,10 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Array;
 
-/**
- * The screen that shows what is inside a drawer or a cabinet. Items can be dragged, and some are sharp.
- * There are 7 places to search:
- * 0 and 1 = the two small kitchen drawers (the flashlight is buried in one of them),
- * 2 and 3 = the two bottom kitchen drawers (left and right),
- * 4 and 5 = the two top kitchen cabinets (left and right),
- * 6 = the drawer in the living room.
- * Places 2 to 5 have a shelf (divider) in the middle, so they show two sections.
- * No item picture is used in two different places (except the plates and the mug).
- */
+
 public class DrawerView {
     public static final int BOX_COUNT = 7;
-    /** The name of the key for the main doors (key_2.png). It lies in the small kitchen drawer that has no flashlight. */
+
     public static final String KEY_NAME = "house_key";
 
     private static final float PANEL_X = 190f;
@@ -64,7 +55,6 @@ public class DrawerView {
     private Item joltItem = null;      // the wrong item that is jolting right now
     private boolean flashlightBuried = true;   // true while any item still lies on top of the flashlight
 
-    /** flashlightDrawer: 0 or 1, the kitchen drawer the flashlight is buried in. */
     public DrawerView(int flashlightDrawer) {
         Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         pm.setColor(Color.WHITE);
@@ -86,11 +76,6 @@ public class DrawerView {
         buildLivingDrawer(boxes.get(6));
     }
 
-    /**
-     * The flashlight is at the bottom of the pile. The sharp things lie on top of it,
-     * and the harmless pills and key cover the only part that is free of sharp things.
-     * Item(name, file, dangerous?, x, y, size, rotation). Items are drawn in this order.
-     */
     private Item buildBuriedDrawer(Array<Item> list) {
         Item f = new Item("flashlight", "flashlight.png", false, 640, 380, 240, 0);
         list.add(f);
@@ -105,7 +90,6 @@ public class DrawerView {
         return f;
     }
 
-    /** The other small kitchen drawer: no flashlight. It has a few things, the thermometer and the key for the main doors. */
     private void buildDecoyDrawer(Array<Item> list) {
         list.add(new Item("thermometer", "thermometer.png", false, 320, 370, 215, 0));
         list.add(new Item("fork", "fork.png", true, 800, 330, 230, 60));
@@ -117,10 +101,7 @@ public class DrawerView {
     private static final float TOP = SHELF_TOP;     // things on the middle shelf: centre y = TOP + half their height
     private static final float BOTTOM = FLOOR_TOP;  // things on the bottom board: centre y = BOTTOM + half their height
 
-    /**
-     * Bottom kitchen drawer on the left: the alcohol, the utensils and a tupperware on the shelf;
-     * the casserole, a stack of plates and a mug below.
-     */
+
     private void buildBottomLeftDrawer(Array<Item> list) {
         list.add(new Item("alcohol", "alcohol.png", false, 300, TOP + 92f, 185, 0));
         list.add(new Item("utensils", "Utensils.png", false, 490, TOP + 85f, 170, 0));
@@ -130,10 +111,7 @@ public class DrawerView {
         list.add(new Item("mug", "mug.png", false, 860, BOTTOM + 70f, 150, 0));
     }
 
-    /**
-     * Bottom kitchen drawer on the right: a stack of plates and the tupperwares on the shelf;
-     * another stack of plates and the Mary Kurt frame below.
-     */
+
     private void buildBottomRightDrawer(Array<Item> list) {
         list.add(new Item("plates", "stackedPlates.png", false, 380, TOP + 80f, 190, 0));
         list.add(new Item("tupperware", "Tupperware.png", false, 700, TOP + 85f, 170, 0));
@@ -141,7 +119,6 @@ public class DrawerView {
         list.add(new Item("frame_marykurt", "MaryKurt.png", false, 700, BOTTOM + 92f, 250, 0));
     }
 
-    /** Top kitchen cabinet 1 (left): 2 stacks of plates on the shelf; the mug, a casserole and the band-aid below. */
     private void buildTopCabinetLeft(Array<Item> list) {
         list.add(new Item("plates", "stackedPlates.png", false, 430, TOP + 80f, 190, 0));
         list.add(new Item("plates", "stackedPlates.png", false, 700, TOP + 80f, 190, 0));
@@ -150,7 +127,6 @@ public class DrawerView {
         list.add(new Item("bandaid", "bandaid.png", false, 830, BOTTOM + 84f, 168, -6));
     }
 
-    /** Top kitchen cabinet 2 (right): the salt, pepper and a tupperware on the shelf; a stack of plates and a mug below. */
     private void buildTopCabinetRight(Array<Item> list) {
         list.add(new Item("salt", "Salt.png", false, 470, TOP + 76f, 150, 0));
         list.add(new Item("pepper", "Pepper.png", false, 620, TOP + 76f, 150, 0));
@@ -159,16 +135,12 @@ public class DrawerView {
         list.add(new Item("mug", "mug.png", false, 700, BOTTOM + 70f, 150, 0));
     }
 
-    /** The drawer in the living room: the gauze (bandage) and the John Pork picture frame. */
     private void buildLivingDrawer(Array<Item> list) {
         list.add(new Item("bandage", "bandage.png", false, 420, 350, 200, 0));
         list.add(new Item("frame_johnpork", "John_Pork.png", false, 730, 350, 330, 0));
     }
 
-    /**
-     * Starts reading the item pictures on a helper thread, so the drawers open without a freeze later.
-     * (Opening a drawer for the first time would otherwise stop the game for a moment while ~30 big pictures are read.)
-     */
+
     public void prepareInBackground() {
         // a plain copy of the items, so the helper thread never touches the lists the main thread uses
         Array<Item> all = new Array<>();
@@ -224,10 +196,8 @@ public class DrawerView {
         flashlightBuried = false;
     }
 
-    /** Which place holds the key for the main doors (task 5). */
     public int getKeyBox() { return keyBox; }
 
-    /** True while the key for the main doors is still lying in its drawer. */
     public boolean isKeyInDrawer() {
         for (Item it : boxes.get(keyBox)) {
             if (it.isVisible() && it.getName().equals(KEY_NAME)) return true;
@@ -235,17 +205,14 @@ public class DrawerView {
         return false;
     }
 
-    /** The key went into the player's bag: it is not in the drawer any more. */
     public void takeKey() {
         for (Item it : boxes.get(keyBox)) {
             if (it.getName().equals(KEY_NAME)) it.setVisible(false);
         }
     }
 
-    /** True while something still lies on top of the flashlight (it cannot be grabbed until all of it is moved away). */
     public boolean isFlashlightBuried() { return flashlightBuried; }
 
-    /** Checks every item of the flashlight's drawer: does any of them still cover a part of the flashlight? */
     private void updateBuried() {
         if (!flashlight.isVisible()) { flashlightBuried = false; return; }
         boolean buried = false;
@@ -255,12 +222,10 @@ public class DrawerView {
         flashlightBuried = buried;
     }
 
-    /** True if the point is on a part of the flashlight that sticks out, but it is still buried under other items. */
     public boolean isOverBuriedFlashlight(float x, float y) {
         return open == flashlightBox && flashlightBuried && flashlight.contains(x, y) && itemAt(x, y) == null;
     }
 
-    /** True if this place still has a medkit material in it that was not collected yet. */
     public boolean hasMaterial(int box) {
         if (box < 0 || box >= BOX_COUNT) return false;
         for (Item it : boxes.get(box)) {
@@ -269,10 +234,8 @@ public class DrawerView {
         return false;
     }
 
-    /** Call when the player gets hurt: flashes the screen red. */
     public void hurt() { hurtTimer = HURT_TIME; }
 
-    /** A little jolt: only this item jumps for a moment (used when a wrong item is picked in the medkit task). */
     public void jolt(Item item) {
         joltItem = item;
         joltTimer = JOLT_TIME;
@@ -288,7 +251,6 @@ public class DrawerView {
             && y >= PANEL_Y - 12 && y <= PANEL_Y + PANEL_H + 12;
     }
 
-    /** The item under the mouse (the top-most one), or null. */
     public Item itemAt(float x, float y) {
         if (open < 0) return null;
         Array<Item> list = current();
@@ -300,7 +262,6 @@ public class DrawerView {
         return null;
     }
 
-    /** Picks up the item under the mouse and brings it to the front. Returns it (or null). */
     public Item grab(float x, float y) {
         Item it = itemAt(x, y);
         if (it == null) return null;
@@ -386,12 +347,10 @@ public class DrawerView {
         batch.end();
     }
 
-    /** True for the places that have a shelf (divider) in the middle: the bottom drawers and the top cabinets. */
     private static boolean isShelved(int box) {
         return box >= 2 && box <= 5;
     }
 
-    /** The inside of a cabinet or drawer with a divider: pale walls and a shelf board in the middle that splits it into two sections. */
     private void drawCabinetBackground(SpriteBatch batch) {
         // the pale cabinet frame
         batch.setColor(0.46f, 0.47f, 0.51f, 1f);

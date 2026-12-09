@@ -15,15 +15,7 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.ScreenUtils;
 
-/**
- * The help guide: a small "?" button at the top-right. After IDLE_TIME seconds without any input the button
- * lights up with a "Need help?" label. Clicking it opens slides (like a slideshow): each slide is a looping
- * video (a folder of frames in assets/tutorial/) with a note under it. The arrows (or the LEFT / RIGHT keys)
- * change the slide. If it is opened from inside a minigame, it opens straight on that minigame's slide.
- *
- * The videos are stored as small JPG frames (12 per second) because libGDX has no video player built in.
- * They have no sound.
- */
+
 public class Tutorial {
     // slide numbers (so the game can open the right one)
     public static final int NAVIGATE = 0, INTERACT = 1, FLASHLIGHT = 2, WINDOWS = 3, LEAKS = 4, UNPLUG = 5,
@@ -90,7 +82,7 @@ public class Tutorial {
 
     // ---------------------------------------------------------------- the button
 
-    /** Call every frame while the tutorial is closed. activity = the player clicked, pressed a key or moved room. */
+
     public void updateIdle(float delta, boolean activity) {
         if (activity) idle = 0f;
         else idle += delta;
@@ -100,7 +92,7 @@ public class Tutorial {
         return Math.hypot(x - BTN_X, y - BTN_Y) <= BTN_R + 4f;
     }
 
-    /** Keeps a picture of the game while the mouse is over the button, so the pop-up can show the game behind it. */
+
     public void captureIfHovering(float mx, float my, float delta, int sx, int sy, int sw, int sh) {
         snapAge += delta;
         if (!buttonContains(mx, my)) return;
@@ -119,7 +111,7 @@ public class Tutorial {
         snap = null;
     }
 
-    /** The small "?" button. It lights up and shows "Need help?" after 15 seconds without input. */
+
     public void drawButton(Main game, Matrix4 proj, float mx, float my, float time) {
         boolean lit = idle >= IDLE_TIME;
         boolean hover = buttonContains(mx, my);
@@ -175,7 +167,7 @@ public class Tutorial {
 
     // ---------------------------------------------------------------- the slides
 
-    /** Opens the tutorial on a slide (a Tutorial.* number). */
+
     public void open(int startSlide) {
         open = true;
         idle = 0f;
@@ -201,7 +193,7 @@ public class Tutorial {
         return String.format("tutorial/%s/f%03d.jpg", DIRS[s], n);
     }
 
-    /** Plays the video (it loops). */
+
     public void update(float delta) {
         if (!open || frameCount == 0) return;
         frameTime += delta;
@@ -227,7 +219,7 @@ public class Tutorial {
         }
     }
 
-    /** Clicks and keys while the tutorial is open. (ESC is handled by the game screen.) */
+
     public void handleInput(float mx, float my, boolean clicked) {
         if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT) && slide > 0) goTo(slide - 1);
         if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT) && slide < DIRS.length - 1) goTo(slide + 1);
@@ -239,7 +231,7 @@ public class Tutorial {
         else if (mx < PANEL_X || mx > PANEL_X + PANEL_W || my < PANEL_Y || my > PANEL_Y + PANEL_H) close();   // outside the panel
     }
 
-    /** (SpriteBatch.end() switches blending off, so it is switched on again before every shape.) */
+
     private void blend() {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -251,7 +243,7 @@ public class Tutorial {
             || Math.hypot(mx - CLOSE_X, my - CLOSE_Y) <= CLOSE_R + 6f;
     }
 
-    /** Draws the pop-up over a (dimmed) picture of the game. */
+
     public void render(Main game, Matrix4 proj, float mx, float my) {
         Gdx.graphics.setSystemCursor(overClickable(mx, my) ? Cursor.SystemCursor.Hand : Cursor.SystemCursor.Arrow);
         ScreenUtils.clear(0.02f, 0.02f, 0.03f, 1f);

@@ -7,13 +7,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
 
-/**
- * The plugs you can see in the background of the rooms: every device (computer, TV, fans) has a wall outlet with its plug in it
- * and a cord. When the device is unplugged (task 4), the plug falls out of the outlet and stays hanging on its cord.
- *
- * The outlet sits FLAT ON THE WALL: it is drawn in the same perspective as the wall (slanted edges, like the painted outlets),
- * and the plug sticks out of it like a little box. Everything here is only decoration (the clicking is done by Device and UnplugMinigame).
- */
+
 public class WallPlugs {
     private static final float PULL_SPEED = 2.4f;   // how fast the plug leaves the outlet (1 / seconds)
 
@@ -86,7 +80,7 @@ public class WallPlugs {
         e.tone = tone;
     }
 
-    /** Call every frame: when a device is unplugged, its plug starts to fall out of the outlet. */
+
     public void update(float delta) {
         delta = Math.min(delta, 0.05f);
         for (Entry e : entries) {
@@ -104,7 +98,7 @@ public class WallPlugs {
         }
     }
 
-    /** Draws the outlets, cords and plugs of this room. shade = the brightness of the room. Call between batch.begin() and end(). */
+
     public void render(SpriteBatch batch, String roomId, float shade) {
         for (Entry e : entries) {
             if (!e.device.getRoomId().equals(roomId)) continue;
@@ -115,7 +109,7 @@ public class WallPlugs {
 
     // ---- drawing helpers ----
 
-    /** A flat four-cornered shape (the corners go around in order). */
+
     private void quad(SpriteBatch batch, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3,
                       float r, float g, float b, float a) {
         float c = Color.toFloatBits(MathUtils.clamp(r, 0f, 1f), MathUtils.clamp(g, 0f, 1f), MathUtils.clamp(b, 0f, 1f), a);
@@ -126,7 +120,7 @@ public class WallPlugs {
         batch.draw(pixel, v, 0, 20);
     }
 
-    /** A thick line from (x0, y0) to (x1, y1). */
+
     private void line(SpriteBatch batch, float x0, float y0, float x1, float y1, float thick,
                       float r, float g, float b, float a) {
         float dx = x1 - x0, dy = y1 - y0;
@@ -281,7 +275,7 @@ public class WallPlugs {
         }
     }
 
-    /** A rectangle lying on the wall: from (u0, w0) to (u1, w1) around the outlet, in the perspective of the wall, moved by (mx, my). */
+
     private void quadWall(SpriteBatch batch, Entry e, float u0, float w0, float u1, float w1, float mx, float my,
                           float r, float g, float b, float a) {
         quad(batch,
@@ -292,7 +286,7 @@ public class WallPlugs {
             r, g, b, a);
     }
 
-    /** Turns from angle a to angle b (degrees) the short way. */
+
     private float angleLerp(float a, float b, float t) {
         float d = ((b - a + 540f) % 360f) - 180f;
         return a + d * t;

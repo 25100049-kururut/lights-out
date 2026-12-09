@@ -43,10 +43,7 @@ public class Main extends Game {
         audio.update(Gdx.graphics.getDeltaTime());
     }
 
-    /**
-     * Call this right before changing to a new screen: the new screen starts completely black
-     * and slowly fades in. (Works with every screen, the screens do not need to know about it.)
-     */
+
     public void fadeFromBlack(float seconds) {
         fadeTotal = Math.max(0.01f, seconds);
         fadeLeft = fadeTotal;

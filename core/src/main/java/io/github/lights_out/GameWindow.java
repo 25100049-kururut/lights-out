@@ -2,7 +2,6 @@ package io.github.lights_out;
 
 import com.badlogic.gdx.math.Rectangle;
 
-/** One window in a room. level: 0 = closed ... 4 = wide open. */
 public class GameWindow {
     public static final int MAX_LEVEL = 4;
 
@@ -34,7 +33,6 @@ public class GameWindow {
     public String getRoomId() { return roomId; }
     public Rectangle getRect() { return rect; }
 
-    /** Click area: the window, a bit wider and taller while the shutters are swung open. */
     public boolean contains(float px, float py) {
         float open = shown / MAX_LEVEL;
         float extraX = rect.width * 0.35f * open;

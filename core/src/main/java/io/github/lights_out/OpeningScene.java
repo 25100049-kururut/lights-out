@@ -30,7 +30,7 @@ public class OpeningScene implements Screen {
             this.mode = mode;
             this.voice = voice;
         }
-        /** Shows this cutscene picture while the line is on screen. */
+
         Line cut(String file) {
             this.cutscene = file;
             return this;
@@ -112,8 +112,7 @@ public class OpeningScene implements Screen {
         game.audio.startOpeningMusic(MUSIC_FAINT, MUSIC_FADE_IN);   // the music starts faint
     }
 
-    /** Called when a new line starts: the sound follows the mood of the scene. */
-    /** Called when a new line starts: the sound follows the mood of the scene. */
+
     private void onLineChanged() {
         int mode = lines[index].mode;
         game.audio.stopVoice();                // clicking "continue" cuts off a voice that is still talking

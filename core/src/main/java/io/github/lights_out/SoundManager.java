@@ -8,14 +8,7 @@ import com.badlogic.gdx.math.MathUtils;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * All the sound of the game in one place: the looping storm recording (storm_loop.ogg: rain, wind and
- * thunder in one real recording), the lightning crack and thunder clap that come with each flash,
- * the heartbeat, and short sound effects.
- *
- * One SoundManager lives in Main, so the ambience keeps playing when the screen changes.
- * A missing sound file is simply skipped (the game never crashes because of audio).
- */
+
 public class SoundManager {
     private static final String[] THUNDER = {"thunder_1.wav", "thunder_2.wav", "thunder_3.wav"};
     private static final String[] LIGHTNING = {"sfx_lightning_1", "sfx_lightning_2", "sfx_lightning_3"};
@@ -183,7 +176,7 @@ public class SoundManager {
         return found;
     }
 
-    /** Starts the storm recording (silent at first, it fades in). Safe to call many times. */
+
     public void startAmbience() {
         if (ambienceOn) return;
         ambienceOn = true;
@@ -193,22 +186,19 @@ public class SoundManager {
         }
     }
 
-    /**
-     * How loud the storm recording should be (0 to 1). The volume glides there smoothly.
-     * The wind and drone values are ignored now: there is no separate wind or drone sound any more.
-     */
+
     public void setMood(float storm, float unusedWind, float unusedDrone) {
         target[0] = MathUtils.clamp(storm, 0f, 1f);
     }
 
-    /** How loud the two music tracks should be (0 to 1). Does nothing while MUSIC_ENABLED is false. */
+
     public void setMusic(float calm, float tense) {
         if (!MUSIC_ENABLED) return;
         target[1] = MathUtils.clamp(calm, 0f, 1f);
         target[2] = MathUtils.clamp(tense, 0f, 1f);
     }
 
-    /** The opening music starts from the beginning and fades in to this volume (0 to 1) in fadeInSeconds. */
+
     public void startOpeningMusic(float volume, float fadeInSeconds) {
         if (opening == null) return;
         opening.stop();
@@ -220,19 +210,19 @@ public class SoundManager {
         opening.play();
     }
 
-    /** The opening music glides to a new volume (0 to 1) in this many seconds (for example: louder after the lights go out). */
+
     public void setOpeningMusicVolume(float volume, float seconds) {
         openingTarget = MathUtils.clamp(volume, 0f, 1f);
         openingRate = Math.abs(openingTarget - openingVolume) / Math.max(0.1f, seconds);
     }
 
-    /** The opening music fades out to nothing in this many seconds, and then stops. (It keeps fading after the screen changes.) */
+
     public void fadeOutOpeningMusic(float seconds) {
         openingTarget = 0f;
         openingRate = openingVolume / Math.max(0.1f, seconds);
     }
 
-    /** The fail cutscene begins: the music starts from the beginning at full volume. */
+
     public void startFailMusic() {
         if (failMusic == null) return;
         failMusic.stop();
@@ -241,19 +231,19 @@ public class SoundManager {
         failMusic.play();
     }
 
-    /** How loud the fail music is right now (0 to 1). FailScreen calls this every frame so it fades with the screen. */
+
     public void setFailMusicLevel(float level) {
         failLevel = MathUtils.clamp(level, 0f, 1f);
         if (failMusic != null) failMusic.setVolume(failLevel * FAIL_MAX * master);
     }
 
-    /** Stops the fail music. */
+
     public void stopFailMusic() {
         failLevel = 0f;
         if (failMusic != null) failMusic.stop();
     }
 
-    /** The "YOU SURVIVED THE NIGHT" screen shows up: the music starts from the beginning. */
+
     public void startVictoryMusic() {
         if (victoryMusic == null) return;
         victoryMusic.stop();
@@ -263,22 +253,22 @@ public class SoundManager {
         victoryMusic.play();
     }
 
-    /** The survived music fades out (and stops). */
+
     public void stopVictoryMusic() {
         victoryWanted = false;
     }
 
-    /** Task 8: the horror music fades in and plays (it loops) until stopHorrorMusic() is called. */
+
     public void startHorrorMusic() {
         horrorWanted = true;
     }
 
-    /** The horror music fades out. */
+
     public void stopHorrorMusic() {
         horrorWanted = false;
     }
 
-    /** instant = true: the music stops right now (used when the jumpscare scream must be heard clean). */
+
     public void stopHorrorMusic(boolean instant) {
         horrorWanted = false;
         if (instant) {
@@ -287,14 +277,10 @@ public class SoundManager {
         }
     }
 
-    /** Kept so old calls still work. Nothing is left to turn off (no random noises, no whispers). */
+
     public void setHorrorEvents(boolean on) { }
 
-    /**
-     * The player made a mistake: the entity comes closer, and you hear a heartbeat.
-     * danger: 0 (safe) to 1 (almost caught). The first mistakes give a short, quiet "thud-thud";
-     * the more mistakes you make, the louder (and longer) the heartbeat gets.
-     */
+
     public void mistake(float danger) {
         float d = MathUtils.clamp(danger, 0f, 1f);
         int beats = d <= 0.2f ? 1 : (d <= 0.5f ? 2 : 3);   // how many "thud-thud" pairs
@@ -303,21 +289,18 @@ public class SoundManager {
         if (s != null) s.play(vol * master, 1f, 0f);
     }
 
-    /** 0 = no heartbeat. Closer to 1 = faster and louder. */
+
     public void setHeartbeat(float intensity) {
         heartIntensity = MathUtils.clamp(intensity, 0f, 1f);
     }
 
-    /**
-     * The heartbeat of the task timer. It is the same "thud-thud" you hear after a mistake, repeated.
-     * interval: seconds between beats (smaller = faster), 0 turns it off. volume: 0 to 1.
-     */
+
     public void setTimerHeartbeat(float interval, float volume) {
         timerBeatInterval = Math.max(0f, interval);
         timerBeatVolume = MathUtils.clamp(volume, 0f, 1f);
     }
 
-    /** Plays a thunder clap. volume: 0 to 1 (far away = quiet). */
+
     public void thunder(float vol) {
         int n = THUNDER.length;
         int pick = MathUtils.random(n - 1);
@@ -328,13 +311,13 @@ public class SoundManager {
         }
     }
 
-    /** The crack of a lightning strike. Plays at the same moment as the flash. */
+
     public void lightning(float vol) {
         Sound s = effects.get(LIGHTNING[MathUtils.random(LIGHTNING.length - 1)]);
         if (s != null) s.play(vol * master, MathUtils.random(0.92f, 1.08f), MathUtils.random(-0.3f, 0.3f));
     }
 
-    /** Plays a short sound effect by name, e.g. play("sfx_hurt"). */
+
     public void play(String name) {
         play(name, 1f);
     }
@@ -344,13 +327,13 @@ public class SoundManager {
         if (s != null) s.play(vol * master);
     }
 
-    /** Stops every copy of this sound that is playing right now (for example all the laughs). */
+
     public void stopEffect(String name) {
         Sound s = effects.get(name);
         if (s != null) s.stop();
     }
 
-    /** Plays a voice line (the radio). A voice that is still talking is stopped first, so two voices never overlap. */
+
     public void playVoice(String name, float vol) {
         stopVoice();
         Sound s = effects.get(name);
@@ -360,14 +343,14 @@ public class SoundManager {
         }
     }
 
-    /** Stops the voice that is talking right now (if there is one). */
+
     public void stopVoice() {
         if (voiceSound != null && voiceId != -1) voiceSound.stop(voiceId);
         voiceSound = null;
         voiceId = -1;
     }
 
-    /** Same, with a pitch (1 = normal, 0.5 to 2) and a pan (-1 = left, 0 = middle, 1 = right). */
+
     public void play(String name, float vol, float pitch, float pan) {
         Sound s = effects.get(name);
         if (s != null) s.play(vol * master, MathUtils.clamp(pitch, 0.5f, 2f), MathUtils.clamp(pan, -1f, 1f));
@@ -378,7 +361,7 @@ public class SoundManager {
         master = muted ? 0f : userVolume;
     }
 
-    /** The volume slider (0 to 1). Moving it also un-mutes the game. */
+
     public void setVolume(float v) {
         userVolume = MathUtils.clamp(v, 0f, 1f);
         if (muted && userVolume > 0f) muted = false;
@@ -387,12 +370,12 @@ public class SoundManager {
 
     public float getVolume() { return userVolume; }
 
-    /** The volume that is really used right now (0 while muted). */
+
     public float getMaster() { return master; }
 
     public boolean isMuted() { return muted; }
 
-    /** Call once per frame (Main does it). */
+
     public void update(float delta) {
         // glide each loop toward its target volume
         for (int i = 0; i < loops.length; i++) {

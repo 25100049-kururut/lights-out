@@ -3,7 +3,7 @@ package io.github.lights_out;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.utils.Array;
 
-/** One room: its picture, its doors, and which rooms its screen edges lead to. */
+
 public class Room {
     private final String id;
     private final String displayName;
@@ -61,7 +61,7 @@ public class Room {
         }
     }
 
-    /** Swaps the picture of this room for another one (for example the bedroom without the first aid kit). */
+
     public void changeTexture(String path) {
         Texture old = texture;
         texturePath = path;
@@ -93,30 +93,30 @@ public class Room {
     public float getBrightness() { return brightness; }
     public Texture getTexture() { return texture; }
 
-    /** Gives the room a second picture that already has the puddle drawn in it. */
+
     public void setLeakTexturePath(String path) { leakTexturePath = path; }
     public Texture getLeakTexture() { return leakTexture; }
 
-    /** Gives the room a picture with the puddle and the buckets (shown until the player takes the buckets). */
+
     public void setBucketTexturePath(String path) { bucketTexturePath = path; }
     public Texture getBucketTexture() { return bucketTexture; }
 
-    /** Gives the room a picture without the puddle but with the buckets (shown from the start until the leaks task begins). */
+
     public void setBucketNoLeakTexturePath(String path) { bucketNoLeakTexturePath = path; }
     public Texture getBucketNoLeakTexture() { return bucketNoLeakTexture; }
 
-    /** The room shows the "with leak" pictures (open or closed windows) from the storm until currentTask reaches this. */
+
     public void setLeakUntilTask(int task) { leakUntilTask = task; }
     public int getLeakUntilTask() { return leakUntilTask; }
 
-    /** Gives the room a picture with its window open (shown while that window is not closed yet). */
+
     public void setOpenWindowTexturePath(String path) { openWindowTexturePath = path; }
     public Texture getOpenWindowTexture() { return openWindowTexture; }
 
-    /** For a room with two windows: the picture to show when the windows in openMask (1, 2 or 3) are open. */
+
     public void setOpenWindowTexturePath(int openMask, String path) { openMaskPaths[openMask] = path; }
 
-    /** The picture for this combination of open windows (falls back to the single open-window picture). */
+
     public Texture getOpenWindowTexture(int openMask) {
         if (openMask >= 0 && openMask < openMaskTextures.length && openMaskTextures[openMask] != null) {
             return openMaskTextures[openMask];

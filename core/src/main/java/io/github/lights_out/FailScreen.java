@@ -16,20 +16,24 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 /**
  * The screen after the "IT FOUND YOU" screen: a picture of how you died, a real-life storm safety tip at the top-left
  * and after a few seconds it goes back to the main menu.
- * Tasks without a picture yet (3, 5, 6, 7, 8) show a temporary black screen.
+ * Every task has its own picture and tip.
  */
 public class FailScreen implements Screen {
-    // index = task you failed (0 = task 1 ... 7 = task 8). null = no picture yet (black screen)
+    // index = task you failed (0 = task 1 ... 7 = task 8). null = no picture (black screen)
     private static final String[] PICTURES = {
-        "task_1_fail.png", "task_2_fail.png", null, "task_4_fail.png", null, null, null, null
+        "task_1_fail.png", "task_2_fail.png", "task_3_fail.png", "task_4_fail.png",
+        "task_5_fail.png", "task_6_fail.png", "task_7_fail.png", "task_8_fail.png"
     };
-    // a real-life tip for each picture (null = no tip yet)
+    // a real-life tip for each picture (null = no tip)
     private static final String[] TIPS = {
         "Be careful of sharp things during a blackout. Use a flashlight and open drawers slowly.",
         "Close the windows before the storm hits. Flying debris can shatter glass and the wind can blow rain and objects inside.",
-        null,
+        "Catch roof leaks with a bucket and wipe up puddles quickly. Wet floors are slippery, and water near outlets is dangerous.",
         "Unplug appliances before a storm. A power surge can overheat an outlet and start a fire. Never touch a wet plug.",
-        null, null, null, null
+        "Lock and secure your doors before the storm. Strong winds can force an unlatched door open and cause injuries.",
+        "Block the gaps under doors with towels to keep floodwater out, and keep electronics off the floor.",
+        "Keep a stocked medkit where you can find it in the dark, and check that its medicine is not expired.",
+        "Stay calm at all times during a storm. Fear and panic cloud your thinking, so breathe slowly, stay inside and keep a clear head."
     };
 
     private static final float BLACK_HOLD = 1.5f;  // seconds of plain black after the jumpscare, before the cutscene begins

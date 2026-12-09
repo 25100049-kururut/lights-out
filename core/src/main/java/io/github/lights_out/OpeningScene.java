@@ -48,7 +48,8 @@ public class OpeningScene implements Screen {
     private final GlyphLayout layout = new GlyphLayout();
 
     private static final String CUT_1 = "starting_cutscene_1.png";   // shown at the start of the game
-    private static final String CUT_2 = "starting_cutscene_2.png";   // shown after the black screen, until the last opening line
+    private static final String CUT_2 = "starting_cutscene_2.png";   // shown after the black screen, until "Was that a brownout?"
+    private static final String CUT_3 = "starting_cutscene_3.png";   // shown on the last opening line (the flashlight)
 
     private final Line[] lines = {
         new Line("Radio", "...Typhoon signal number 3 has been raised over Central Visayas...", 0, "sfx_typhoon_signal").cut(CUT_1),
@@ -59,7 +60,7 @@ public class OpeningScene implements Screen {
         new Line("", "The lights go out.", 1),
         new Line("You", "No, no, no! I was about to win!", 2).cut(CUT_2),
         new Line("You", "Was that a brownout? The radio said something about a typhoon...", 2).cut(CUT_2),
-        new Line("You", "It's so dark. I need to find the flashlight... maybe in the kitchen.", 2).cut(CUT_2)
+        new Line("You", "It's so dark. I need to find the flashlight... maybe in the kitchen.", 2).cut(CUT_3)
     };
 
     // the cutscene pictures, loaded once (file name -> texture)

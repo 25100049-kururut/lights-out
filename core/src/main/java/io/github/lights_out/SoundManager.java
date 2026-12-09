@@ -344,6 +344,12 @@ public class SoundManager {
         if (s != null) s.play(vol * master);
     }
 
+    /** Stops every copy of this sound that is playing right now (for example all the laughs). */
+    public void stopEffect(String name) {
+        Sound s = effects.get(name);
+        if (s != null) s.stop();
+    }
+
     /** Plays a voice line (the radio). A voice that is still talking is stopped first, so two voices never overlap. */
     public void playVoice(String name, float vol) {
         stopVoice();

@@ -98,6 +98,7 @@ public class OpeningScene implements Screen {
 
     public OpeningScene(Main game) {
         this.game = game;
+        game.runTime = 0f;   // a new run: the timer of the "you survived" screen starts now
         bedroomDark.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         lightning = new Lightning(game.audio, 3f, 6f, 14f);
 
@@ -132,6 +133,7 @@ public class OpeningScene implements Screen {
 
     @Override
     public void render(float delta) {
+        game.runTime += delta;   // (the opening scene counts too: the time starts when PLAY is clicked)
         // the radio voice of the first line starts a moment after the scene fades in
         if (!firstVoicePlayed) {
             firstVoiceDelay -= delta;

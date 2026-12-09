@@ -16,6 +16,7 @@ public class Main extends Game {
     public SpriteBatch batch;
     public BitmapFont font;
     public SoundManager audio;   // shared by every screen, so the storm never restarts
+    public float runTime = 0f;   // seconds played since PLAY was clicked (shown on the "you survived" screen)
     public boolean muteKeyEnabled = true;   // false while a minigame needs the M key as a letter (the door lock minigame)
 
     private ShapeRenderer fadeShapes;   // draws the black cover for the fade-in

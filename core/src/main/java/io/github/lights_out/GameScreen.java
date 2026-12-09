@@ -238,6 +238,21 @@ public class GameScreen implements Screen {
     private int plugIndex = 0;
     private int doorIndex = 0;
     private final HeadsMinigame headsGame = new HeadsMinigame();   // task 8: survive in the dark, click the faces away
+
+    // ---- task 8: the laughter and the horror sounds in the dark ----
+    private static final float CLICK_LAUGH_MIN = 0.20f;   // chance that a laugh follows when you click a face away (at the start)...
+    private static final float CLICK_LAUGH_MAX = 0.55f;   // ... and at the end of the minute
+    private static final float LAUGH_GAP_START = 1.8f;    // intense part: seconds between laughs when it just got intense...
+    private static final float LAUGH_GAP_END = 0.35f;     // ... and at the end (the laughter goes crazy)
+    private static final float HORROR_GAP_START = 3.2f;   // intense part: seconds between horror sounds at first...
+    private static final float HORROR_GAP_END = 0.6f;     // ... and at the end
+    private static final String[] HEAD_HORROR = {
+        "sfx_sting", "sfx_creak", "sfx_thump", "sfx_psst", "sfx_gust", "sfx_power_down"
+    };
+    private float laughCooldown = 0f;     // after a laugh, a short pause (so the calm part does not get too many laughs)
+    private float laughTimer = 0f;        // counts down to the next crazy laugh
+    private float headsHorrorTimer = 0f;  // counts down to the next horror sound
+    private boolean crazyStarted = false; // the intense part has begun (the big change sound was played)
     private boolean darkStarted = false;     // task 8: the lights went out in storage room 1
     private boolean survived = false;        // task 8: the minute is over and you made it
     private float survivedTimer = 0f;
@@ -260,6 +275,7 @@ public class GameScreen implements Screen {
     public GameScreen(Main game, int startTask) {
         this.game = game;
         this.pauseMenu = new PauseMenu(game, false);
+        if (startTask > 0) game.runTime = 0f;   // (starting in the middle of the game: the timer starts here)
         this.currentTask = Math.min(startTask, OBJECTIVE.length - 1);
         this.lightning = new Lightning(game.audio, 5f, 7f, 20f);
         if (Gdx.files.internal(SCARE_FACE_FILE).exists()) {
@@ -272,6 +288,7 @@ public class GameScreen implements Screen {
         // the flashlight is buried in a random drawer (0 or 1)
         drawers = new DrawerView(MathUtils.random(1));
         drawers.prepareInBackground();   // the item pictures are read in the background, so the first drawer opens without a freeze
+        medkitGame.prepareInBackground();   // ... and the medkit pictures too, so clicking the medkit does not freeze the game
 
         buildRooms();
 
@@ -506,9 +523,65 @@ public class GameScreen implements Screen {
         }
     }
 
+    private void playHeadLaugh(float vol, float pitch) {
+        game.audio.play("sfx_laugh", vol, pitch, MathUtils.random(-0.7f, 0.7f));
+    }
+
+    /**
+     * Task 8: when it gets intense, the laughter goes crazy and more and more horror sounds join in.
+     * Everything gets closer together and louder until the end of the minute.
+     */
+    private void updateHeadsHorror(float delta) {
+        if (laughCooldown > 0f) laughCooldown -= delta;
+        if (!headsGame.isActive() || survived || !headsGame.isFast()) return;   // (before that: only the laughs when you click)
+
+        float crazy = headsGame.getCrazy();   // 0 when it just got intense, 1 at the end
+
+        if (!crazyStarted) {
+            // the change: a sting, a deep thump and a big laugh
+            crazyStarted = true;
+            game.audio.play("sfx_sting", 0.9f, 0.8f, 0f);
+            game.audio.play("sfx_thump", 0.9f, 0.7f, 0f);
+            playHeadLaugh(0.85f, 0.85f);
+            laughTimer = 0.8f;
+            headsHorrorTimer = 1.6f;
+        }
+
+        // the laughter goes crazy: several laughs at once, with different pitches, from different sides
+        laughTimer -= delta;
+        if (laughTimer <= 0f) {
+            int laughs = 1 + (crazy > 0.35f ? 1 : 0) + (crazy > 0.7f ? 1 : 0);
+            for (int i = 0; i < laughs; i++) {
+                playHeadLaugh(MathUtils.random(0.45f, 0.65f) + 0.3f * crazy, MathUtils.random(0.6f, 1.4f));
+            }
+            laughTimer = MathUtils.lerp(LAUGH_GAP_START, LAUGH_GAP_END, crazy) * MathUtils.random(0.7f, 1.3f);
+        }
+
+        // more horror sounds: stings, creaks, thumps, whispers, deep wind, a dying power hum
+        headsHorrorTimer -= delta;
+        if (headsHorrorTimer <= 0f) {
+            int sounds = crazy > 0.6f && MathUtils.randomBoolean() ? 2 : 1;
+            for (int i = 0; i < sounds; i++) {
+                String name = HEAD_HORROR[MathUtils.random(HEAD_HORROR.length - 1)];
+                // low pitches make everything darker and bigger
+                game.audio.play(name, MathUtils.random(0.5f, 0.75f) + 0.2f * crazy, MathUtils.random(0.6f, 1.05f),
+                    MathUtils.random(-0.8f, 0.8f));
+            }
+            headsHorrorTimer = MathUtils.lerp(HORROR_GAP_START, HORROR_GAP_END, crazy) * MathUtils.random(0.6f, 1.4f);
+        }
+    }
+
+    /** Stops the laughter and the horror sounds of task 8 (a face reached you, or you survived). */
+    private void stopHeadsSounds() {
+        game.audio.stopEffect("sfx_laugh");
+        for (String name : HEAD_HORROR) game.audio.stopEffect(name);
+    }
+
     /** Task 8: you walk into storage room 1 and the lights go out. */
     private void startDark() {
         darkStarted = true;
+        laughCooldown = 0f;
+        crazyStarted = false;
         headsGame.start();
         game.audio.startHorrorMusic();   // the horror music plays during the dark
         dialogue.say("It's pitch black in here... I can't see anything.",
@@ -534,6 +607,7 @@ public class GameScreen implements Screen {
     private void startJumpscare(String title, String text, Texture pic, float focusY) {
         drawers.close();
         headsGame.stop();
+        stopHeadsSounds();
         game.audio.stopHorrorMusic(true);   // the music stops at once: only the scream (jumpscare.wav, the same for every jumpscare)
         minigame.close();
         leakGame.close();
@@ -947,6 +1021,7 @@ public class GameScreen implements Screen {
         }
 
         time += delta;
+        if (!survived) game.runTime += delta;   // the play time (not counted while paused or in the help slides)
         lightning.update(delta);
         updateWindowBlast(delta);
         updateAudioMood();
@@ -1120,7 +1195,14 @@ public class GameScreen implements Screen {
         // task 8: the faces in the dark
         if (headsGame.takeBanished() > 0) {
             game.audio.play("sfx_whoosh", 0.8f, MathUtils.random(0.95f, 1.05f), 0f);   // a face goes away
+            // sometimes a laugh follows (more often the more intense it gets)
+            float intensity = headsGame.getIntensity();
+            if (laughCooldown <= 0f && MathUtils.random() < MathUtils.lerp(CLICK_LAUGH_MIN, CLICK_LAUGH_MAX, intensity)) {
+                playHeadLaugh(0.55f + 0.25f * intensity, MathUtils.random(0.85f, 1.15f));
+                laughCooldown = headsGame.isFast() ? 0.5f : 2.5f;
+            }
         }
+        updateHeadsHorror(delta);
         if (headsGame.takeSpawns() > 0) {
             game.audio.play("sfx_creak", 0.5f, MathUtils.random(0.55f, 0.8f), MathUtils.random(-0.6f, 0.6f));   // something moves in the dark
         }
@@ -1130,6 +1212,7 @@ public class GameScreen implements Screen {
                 headsGame.getScareTexture(headScare), HeadsMinigame.SCARE_FOCUS[headScare]);
         }
         if (headsGame.takeFinished()) {   // the minute is over
+            stopHeadsSounds();              // the laughter and the horror sounds stop
             game.audio.stopHorrorMusic();   // the music fades out
             survived = true;
             survivedTimer = 0f;
@@ -1582,6 +1665,17 @@ public class GameScreen implements Screen {
         }
     }
 
+    /** Seconds as a clock: 75 -> "1:15", 901 -> "15:01", 4090 -> "1:08:10". */
+    private static String formatTime(float seconds) {
+        int total = Math.max(0, (int) seconds);
+        int h = total / 3600;
+        int m = (total % 3600) / 60;
+        int s = total % 60;
+        String ss = (s < 10 ? "0" : "") + s;
+        if (h > 0) return h + ":" + (m < 10 ? "0" : "") + m + ":" + ss;
+        return m + ":" + ss;
+    }
+
     /** The lost-game screen. The jumpscare plays first if you ran out of chances. */
     private void renderGameOver(float delta) {
         viewport.apply();
@@ -1623,12 +1717,21 @@ public class GameScreen implements Screen {
         layout.setText(game.font, gameOverText);
         game.font.draw(game.batch, gameOverText, (Main.WORLD_WIDTH - layout.width) / 2f, 350f);
 
+        // how long it took to finish the game (above the "click" line)
+        if (victory) {
+            String timeText = "Time completed: " + formatTime(game.runTime);
+            game.font.getData().setScale(1.7f);
+            game.font.setColor(1f, 0.9f, 0.55f, 1f);
+            layout.setText(game.font, timeText);
+            game.font.draw(game.batch, timeText, (Main.WORLD_WIDTH - layout.width) / 2f, 295f);
+        }
+
         if (gameOverTimer > 1f) {
             game.font.getData().setScale(1.5f);
             game.font.setColor(0.7f, 0.7f, 0.7f, 1f);
             String again = victory ? "Click to play again" : "Click to continue";
             layout.setText(game.font, again);
-            game.font.draw(game.batch, again, (Main.WORLD_WIDTH - layout.width) / 2f, 290f);
+            game.font.draw(game.batch, again, (Main.WORLD_WIDTH - layout.width) / 2f, victory ? 225f : 290f);
         }
 
         game.font.getData().setScale(1f);

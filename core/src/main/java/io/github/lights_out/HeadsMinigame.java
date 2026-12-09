@@ -151,6 +151,17 @@ public class HeadsMinigame {
     }
 
     public float getElapsed() { return elapsed; }
+
+    /** How intense it is: 0 before the ramp, up to 0.4 when the intense part starts, then up to 1 at the end of the minute. */
+    public float getIntensity() {
+        if (elapsed < INTENSE_AFTER) return 0.4f * ramp();
+        return 0.4f + 0.6f * MathUtils.clamp((elapsed - INTENSE_AFTER) / (SURVIVE_TIME - INTENSE_AFTER), 0f, 1f);
+    }
+
+    /** 0 until the intense part starts, then slowly up to 1 at the end of the minute. */
+    public float getCrazy() {
+        return MathUtils.clamp((elapsed - INTENSE_AFTER) / (SURVIVE_TIME - INTENSE_AFTER), 0f, 1f);
+    }
     public Texture getScareTexture(int type) { return scare[type]; }
 
     /** Faces that appeared since the last time this was asked (for the sound). */

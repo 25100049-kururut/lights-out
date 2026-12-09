@@ -73,6 +73,12 @@ public class MedkitMinigame {
     private Texture pixel, kitOpen, kitClosed;
     private boolean loaded = false;
 
+    // The slow part of loading (reading the 6 big pictures, shrinking them, erasing specks, making the outlines)
+    // is done on a helper thread long before the minigame opens, so clicking the medkit does not freeze the game.
+    private final Pixmap[] prepSprite = new Pixmap[NAMES.length];
+    private final Pixmap[] prepEdge = new Pixmap[NAMES.length];
+    private Thread prepThread = null;
+
     private boolean active = false;
     private boolean closing = false;
     private float finishTimer = 0f;
@@ -103,9 +109,37 @@ public class MedkitMinigame {
 
     // ---------- loading ----------
 
+    /** Starts the slow part of loading on a helper thread (call this when the game screen starts). */
+    public void prepareInBackground() {
+        if (prepThread != null || loaded) return;
+        prepThread = new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    for (int i = 0; i < NAMES.length; i++) {
+                        Pixmap sprite = loadTrimmed(FILES[i]);
+                        Pixmap edge = makeOutline(sprite);
+                        synchronized (prepSprite) {
+                            prepSprite[i] = sprite;
+                            prepEdge[i] = edge;
+                        }
+                    }
+                } catch (Exception e) {
+                    Gdx.app.error("MedkitMinigame", "Background loading failed (it loads normally instead): " + e);
+                }
+            }
+        }, "medkit-prep");
+        prepThread.setDaemon(true);
+        prepThread.start();
+    }
+
     private void ensureLoaded() {
         if (loaded) return;
         loaded = true;
+
+        // if the helper thread is still busy (it normally finished long ago), wait for it: faster than doing it twice
+        if (prepThread != null) {
+            try { prepThread.join(); } catch (InterruptedException ignored) { }
+        }
 
         Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         pm.setColor(Color.WHITE);
@@ -113,9 +147,9 @@ public class MedkitMinigame {
         pixel = new Texture(pm);
         pm.dispose();
 
-        kitOpen = new Texture(Gdx.files.internal("medkit_open.png"), true);
+        kitOpen = Preload.texture("medkit_open.png", true);     // (already loaded in the background)
         kitOpen.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
-        kitClosed = new Texture(Gdx.files.internal("medkit_close.png"), true);
+        kitClosed = Preload.texture("medkit_close.png", true);
         kitClosed.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
 
         float left = KIT_CX - KIT_S / 2f;
@@ -145,8 +179,17 @@ public class MedkitMinigame {
         }
 
         for (int i = 0; i < NAMES.length; i++) {
-            Pixmap sprite = loadTrimmed(FILES[i]);
-            Pixmap edge = makeOutline(sprite);
+            Pixmap sprite, edge;
+            synchronized (prepSprite) {   // the helper thread already made these (if not: do it now, the slow way)
+                sprite = prepSprite[i];
+                edge = prepEdge[i];
+                prepSprite[i] = null;
+                prepEdge[i] = null;
+            }
+            if (sprite == null || edge == null) {
+                sprite = loadTrimmed(FILES[i]);
+                edge = makeOutline(sprite);
+            }
 
             Piece p = new Piece();
             p.index = i;
@@ -552,6 +595,12 @@ public class MedkitMinigame {
     }
 
     public void dispose() {
+        synchronized (prepSprite) {   // pictures that were prepared but never used
+            for (int i = 0; i < NAMES.length; i++) {
+                if (prepSprite[i] != null) { prepSprite[i].dispose(); prepSprite[i] = null; }
+                if (prepEdge[i] != null) { prepEdge[i].dispose(); prepEdge[i] = null; }
+            }
+        }
         if (!loaded) return;
         pixel.dispose();
         kitOpen.dispose();

@@ -99,6 +99,9 @@ public class DrawerView {
         list.add(new Item("screwdriver", "screwdriver.png", true, 646, 312, 310, 180));
         list.add(new Item("pills", "med_pills.png", false, 615, 383, 170, 30));
         list.add(new Item("key", "key_1.png", false, 606, 390, 140, 60));
+        // two more sharp things lying across the pile: only their blades hurt, the handles stick out so you can move them
+        list.add(new Item("chef_knife", "Knife2.png", true, 800, 465, 340, 90));
+        list.add(new Item("butcher_knife", "Butcher_knife.png", true, 830, 245, 340, 90));
         return f;
     }
 

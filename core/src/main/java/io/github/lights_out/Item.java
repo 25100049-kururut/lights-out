@@ -194,6 +194,13 @@ public class Item {
             case "fork":
                 // only the prongs at the top
                 return ny < 0.18f;
+            case "butcher_knife":
+                // the cleaver (Butcher_knife.png): the metal blade, not the handle (the slanted line where the handle starts)
+                // and not the thick back of the blade (the right side with the hole)
+                return nx < 0.82f && nx * 0.1219f + ny * 0.9925f < 0.655f;
+            case "chef_knife":
+                // the big kitchen knife (Knife2.png): the whole blade, down to the slanted line where the handle starts
+                return nx * 0.4067f + ny * 0.9135f < 0.74f;
             default:
                 return true; // unknown sharp item: all of it is sharp
         }

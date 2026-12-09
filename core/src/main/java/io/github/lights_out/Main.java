@@ -27,6 +27,7 @@ public class Main extends Game {
         batch = new SpriteBatch();
         font = new BitmapFont();
         audio = new SoundManager();
+        audio.setVolume(Gdx.app.getPreferences("lightsout").getFloat("volume", 1f));   // the volume the player chose last time
         audio.startAmbience();
         Preload.queueGameAssets();   // the big room pictures load in the background, so the game does not freeze later
         setScreen(new MainMenuScreen(this));

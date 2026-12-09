@@ -59,7 +59,8 @@ public class SoundManager {
     private final Sound[] thunders = new Sound[THUNDER.length];
     private final Map<String, Sound> effects = new HashMap<>();
 
-    private float master = 1f;
+    private float master = 1f;          // the volume that is really used (0 while muted, otherwise userVolume)
+    private float userVolume = 1f;      // the volume the player chose with the slider (0 to 1)
     private boolean muted = false;
     private boolean ambienceOn = false;
 
@@ -368,8 +369,20 @@ public class SoundManager {
 
     public void toggleMute() {
         muted = !muted;
-        master = muted ? 0f : 1f;
+        master = muted ? 0f : userVolume;
     }
+
+    /** The volume slider (0 to 1). Moving it also un-mutes the game. */
+    public void setVolume(float v) {
+        userVolume = MathUtils.clamp(v, 0f, 1f);
+        if (muted && userVolume > 0f) muted = false;
+        master = muted ? 0f : userVolume;
+    }
+
+    public float getVolume() { return userVolume; }
+
+    /** The volume that is really used right now (0 while muted). */
+    public float getMaster() { return master; }
 
     public boolean isMuted() { return muted; }
 

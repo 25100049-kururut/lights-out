@@ -77,8 +77,14 @@ public class MainMenuScreen implements Screen {
 
     private final Lightning lightning;   // random flashes (with their crack and thunder sounds)
 
+    private final PauseMenu settingsMenu;   // the settings: the volume slider and ???
+    private static final float SCARE_SIZE = 1.3f;   // how tall the head picture is, in screen heights (0.9 = the whole head fits, 1.3 = closer; bigger = even closer)
+    private Jumpscare scare = null;         // the jumpscare of the ??? button (created when it is first used)
+    private Texture scareFace = null;
+
     public MainMenuScreen(Main game) {
         this.game = game;
+        settingsMenu = new PauseMenu(game, true);
         lightning = new Lightning(game.audio, 2.5f, MIN_WAIT, MAX_WAIT);
 
         // menu sound: steady rain, a little wind, a soft drone, creepy music box. No creepy noises or heartbeat here.
@@ -123,30 +129,49 @@ public class MainMenuScreen implements Screen {
         time += delta;
         if (messageTimer > 0) messageTimer -= delta;
 
+        // the ??? jumpscare takes over the whole screen
+        if (scare != null && scare.isActive()) {
+            viewport.apply();
+            Gdx.graphics.setSystemCursor(Cursor.SystemCursor.Arrow);
+            scare.update(delta);
+            ScreenUtils.clear(0, 0, 0, 1);
+            game.batch.setProjectionMatrix(viewport.getCamera().combined);
+            scare.render(game.batch);
+            return;
+        }
+
         // lightning timing (the Lightning class also plays the crack and the thunder)
         lightning.update(delta);
 
         viewport.apply();
         Vector2 mouse = viewport.unproject(new Vector2(Gdx.input.getX(), Gdx.input.getY()));
 
+        // the settings menu (while it is open, the buttons of the landing page do nothing)
+        boolean menuOpen = settingsMenu.isOpen();
+        if (menuOpen) {
+            PauseMenu.Action act = settingsMenu.update(delta, mouse.x, mouse.y, Gdx.input.justTouched(), Gdx.input.isTouched());
+            if (act == PauseMenu.Action.BACK || Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) settingsMenu.close();
+            if (act == PauseMenu.Action.SCARE) startScare();
+        }
+
         boolean overButton = false;
         for (int i = 0; i < 3; i++) {
-            if (areas[i].contains(mouse)) {
+            if (!menuOpen && areas[i].contains(mouse)) {
                 selected = i;
                 overButton = true;
             }
         }
-        Gdx.graphics.setSystemCursor(overButton
+        if (!menuOpen) Gdx.graphics.setSystemCursor(overButton
             ? Cursor.SystemCursor.Hand
             : Cursor.SystemCursor.Arrow);
 
         if (overButton) keyboardActive = false;   // the mouse takes over
-        if (Gdx.input.isKeyJustPressed(Input.Keys.DOWN)) { selected = (selected + 1) % 3; keyboardActive = true; }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.UP)) { selected = (selected + 2) % 3; keyboardActive = true; }
+        if (!menuOpen && Gdx.input.isKeyJustPressed(Input.Keys.DOWN)) { selected = (selected + 1) % 3; keyboardActive = true; }
+        if (!menuOpen && Gdx.input.isKeyJustPressed(Input.Keys.UP)) { selected = (selected + 2) % 3; keyboardActive = true; }
 
-        boolean clicked = Gdx.input.justTouched() && overButton;
-        boolean enter = Gdx.input.isKeyJustPressed(Input.Keys.ENTER)
-            || Gdx.input.isKeyJustPressed(Input.Keys.SPACE);
+        boolean clicked = !menuOpen && Gdx.input.justTouched() && overButton;
+        boolean enter = !menuOpen && (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)
+            || Gdx.input.isKeyJustPressed(Input.Keys.SPACE));
         if (pressTimer > 0f) pressTimer -= delta;
         if (!starting && (clicked || enter)) {   // (nothing can be clicked while the lightning and the fade happen)
             pressedIndex = selected;
@@ -191,7 +216,7 @@ public class MainMenuScreen implements Screen {
         // 4. buttons
         for (int i = 0; i < 3; i++) {
             // a button only glows and grows while the mouse is on it (or after the UP / DOWN keys, or when it was just clicked)
-            boolean lit = (i == selected && (overButton || keyboardActive))
+            boolean lit = !menuOpen && (i == selected && (overButton || keyboardActive))
                 || (i == pressedIndex && pressTimer > 0f)
                 || (starting && i == 0);
 
@@ -209,13 +234,10 @@ public class MainMenuScreen implements Screen {
             game.batch.draw(t, BUTTON_X - (dw - w) / 2f, BUTTON_Y[i] - (dh - h) / 2f, dw, dh);   // grows from its centre
         }
 
-        if (messageTimer > 0) {
-            game.font.setColor(Color.WHITE);
-            game.font.getData().setScale(1.8f);
-            game.font.draw(game.batch, "(Settings are coming soon...)", 90, 60);
-            game.font.getData().setScale(1f);
-        }
         game.batch.end();
+
+        // the settings menu on top (it dims the landing page, which keeps flashing behind it)
+        if (settingsMenu.isOpen()) settingsMenu.render(viewport.getCamera().combined, mouse.x, mouse.y, false);
 
         if (starting) updateStart(delta);
     }
@@ -266,6 +288,21 @@ public class MainMenuScreen implements Screen {
         }
     }
 
+    /** The ??? button: the jumpscare (nothing is lost, the landing page comes back afterwards). */
+    private void startScare() {
+        settingsMenu.close();
+        if (scare == null) {
+            scare = new Jumpscare();
+            if (Gdx.files.internal("menu_scare_face.jpg").exists()) {
+                scareFace = new Texture(Gdx.files.internal("menu_scare_face.jpg"), true);
+                scareFace.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+            }
+        }
+        scare.setVolume(game.audio.getMaster());
+        if (scareFace != null) scare.start(scareFace, 0.5f, SCARE_SIZE);
+        else scare.start();
+    }
+
     /** Returns true if this screen was left right away (so render() must stop). */
     private boolean choose(int index) {
         game.audio.play("sfx_click");
@@ -279,7 +316,7 @@ public class MainMenuScreen implements Screen {
             game.audio.play("sfx_play_thunder", 1f);   // the close thunder (boom)
             return false;
         } else if (index == 1) {
-            messageTimer = 2.5f;
+            settingsMenu.open(null);   // the settings: the volume slider and ???
             return false;
         } else {
             Gdx.app.exit();
@@ -301,6 +338,9 @@ public class MainMenuScreen implements Screen {
     @Override
     public void dispose() {
         shapes.dispose();
+        settingsMenu.dispose();
+        if (scare != null) scare.dispose();
+        if (scareFace != null) scareFace.dispose();
         background.dispose();
         title.dispose();
         glow.dispose();

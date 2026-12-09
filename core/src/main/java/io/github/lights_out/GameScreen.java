@@ -199,6 +199,11 @@ public class GameScreen implements Screen {
         "It doesn't fit! Check the shape."
     };
 
+    private final PauseMenu pauseMenu;                  // the ESC menu (continue / main menu / restart / ??? / volume)
+    private boolean pausePending = false;               // ESC was pressed: the menu opens at the end of this frame (with a picture of the game)
+    private Texture menuScareFace = null;               // the picture of the ??? button's jumpscare (loaded when it is first used)
+    private static final String MENU_SCARE_FILE = "menu_scare_face.jpg";
+    private static final float MENU_SCARE_SIZE = 1.3f;   // how tall the head picture is, in screen heights (0.9 = the whole head fits, 1.3 = closer; bigger = even closer)
     private final Tutorial tutorial = new Tutorial();   // the "?" help button and its slides
     private String tutorialRoomId = "";                  // the room last frame (moving rooms counts as activity)
     private boolean gameOver = false;
@@ -250,6 +255,7 @@ public class GameScreen implements Screen {
 
     public GameScreen(Main game, int startTask) {
         this.game = game;
+        this.pauseMenu = new PauseMenu(game, false);
         this.currentTask = Math.min(startTask, OBJECTIVE.length - 1);
         this.lightning = new Lightning(game.audio, 5f, 7f, 20f);
         if (Gdx.files.internal(SCARE_FACE_FILE).exists()) {
@@ -504,6 +510,17 @@ public class GameScreen implements Screen {
             "Something is coming. Click the faces to make them go away!");
     }
 
+    /** The ??? button of the pause menu: the jumpscare with the picture of your choice, without losing the game. */
+    private void startMenuScare() {
+        if (menuScareFace == null && Gdx.files.internal(MENU_SCARE_FILE).exists()) {
+            menuScareFace = new Texture(Gdx.files.internal(MENU_SCARE_FILE), true);
+            menuScareFace.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+        }
+        jumpscare.setVolume(game.audio.getMaster());
+        if (menuScareFace != null) jumpscare.start(menuScareFace, 0.5f, MENU_SCARE_SIZE);   // 0.5 = the head stays in the middle of the screen
+        else jumpscare.start();
+    }
+
     private void startJumpscare(String title, String text) {
         startJumpscare(title, text, null, 0.5f);
     }
@@ -530,6 +547,7 @@ public class GameScreen implements Screen {
         gameOverTitle = title;
         gameOverText = text;
         victory = false;
+        jumpscare.setVolume(game.audio.getMaster());   // (the scream follows the volume slider)
         if (pic != null) jumpscare.start(pic, focusY);
         else jumpscare.start();
     }
@@ -831,7 +849,9 @@ public class GameScreen implements Screen {
         game.muteKeyEnabled = !doorGame.isActive();   // M (mute) is also one of the letters of the door minigame: do not mute then
         // ESC closes the minigame or the drawer first, otherwise goes back to the menu
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            if (tutorial.isOpen()) {
+            if (pauseMenu.isOpen()) {
+                pauseMenu.close();                 // ESC again = continue
+            } else if (tutorial.isOpen()) {
                 tutorial.close();
             } else if (medkitGame.isActive()) {
                 medkitGame.close();
@@ -848,15 +868,51 @@ public class GameScreen implements Screen {
             } else if (drawers.isOpen()) {
                 drawers.close();
                 game.audio.play("sfx_drawer_close");
-            } else {
-                game.setScreen(new MainMenuScreen(game));
+            } else if (gameOver) {
+                game.setScreen(new MainMenuScreen(game));   // (on the end screens ESC still goes straight to the menu)
                 return;
+            } else if (!jumpscare.isActive()) {
+                pausePending = true;                       // the pause menu opens at the end of this frame
             }
         }
 
         // the game is lost (jumpscare)
         if (gameOver) {
             renderGameOver(delta);
+            return;
+        }
+
+        // the ??? button: a jumpscare that is NOT game over (the game goes on afterwards)
+        if (jumpscare.isActive()) {
+            viewport.apply();
+            Gdx.graphics.setSystemCursor(Cursor.SystemCursor.Arrow);
+            jumpscare.update(delta);
+            ScreenUtils.clear(0, 0, 0, 1);
+            game.batch.setProjectionMatrix(viewport.getCamera().combined);
+            jumpscare.render(game.batch);
+            return;
+        }
+
+        // the pause menu: the game stands still behind it
+        if (pauseMenu.isOpen()) {
+            viewport.apply();
+            Vector2 pm = viewport.unproject(new Vector2(Gdx.input.getX(), Gdx.input.getY()));
+            PauseMenu.Action action = pauseMenu.update(delta, pm.x, pm.y, Gdx.input.justTouched(), Gdx.input.isTouched());
+            if (action == PauseMenu.Action.MAIN_MENU) {
+                game.setScreen(new MainMenuScreen(game));
+                return;
+            }
+            if (action == PauseMenu.Action.RESTART) {
+                game.fadeFromBlack(1.2f);
+                game.setScreen(new OpeningScene(game));   // the whole game starts again from the opening scene
+                return;
+            }
+            if (action == PauseMenu.Action.CONTINUE) pauseMenu.close();
+            if (action == PauseMenu.Action.SCARE) {
+                pauseMenu.close();
+                startMenuScare();
+            }
+            pauseMenu.render(viewport.getCamera().combined, pm.x, pm.y, true);   // (also in the frame where it closes, so nothing flickers)
             return;
         }
 
@@ -1447,6 +1503,12 @@ public class GameScreen implements Screen {
         tutorial.drawButton(game, viewport.getCamera().combined, mouse.x, mouse.y, time);
         tutorial.captureIfHovering(mouse.x, mouse.y, delta, viewport.getScreenX(), viewport.getScreenY(),
             viewport.getScreenWidth(), viewport.getScreenHeight());
+
+        // ESC was pressed: take a picture of this finished frame and open the pause menu on top of it
+        if (pausePending) {
+            pausePending = false;
+            pauseMenu.open(PauseMenu.capture(viewport));
+        }
     }
 
     /** The tutorial slide that fits what the player is doing: the minigame that is open, otherwise the first slide. */
@@ -1843,6 +1905,8 @@ public class GameScreen implements Screen {
         headsGame.dispose();
         jumpscare.dispose();
         tutorial.dispose();
+        pauseMenu.dispose();
+        if (menuScareFace != null) menuScareFace.dispose();
         shapes.dispose();
     }
 }

@@ -39,11 +39,13 @@ public class Jumpscare {
     private final Texture[] noise = new Texture[NOISE_FRAMES];
     private Sound sound = null;      // the scream (jumpscare.ogg / .wav / .mp3 in assets)
 
+    private float volume = 1f;       // the game's volume (0 to 1): the scream follows the volume slider
     private boolean active = false;
     private boolean soundPlayed = false;
     private float t = 0f;
     private Texture picture = null;      // another picture for this jumpscare (null = the normal one)
     private float pictureFocus = 0.5f;   // for that picture: which part stays in the middle of the screen (0 = top, 1 = bottom)
+    private float pictureFit = 0f;       // for that picture: how tall it is, in screen heights (0 = it fills the screen WIDTH instead)
 
     public Jumpscare() {
         String file = "jumpscare.png";
@@ -86,8 +88,11 @@ public class Jumpscare {
         }
     }
 
+    public void setVolume(float v) { volume = v; }
+
     public void start() {
         picture = null;
+        pictureFit = 0f;
         active = true;
         soundPlayed = false;
         t = 0f;
@@ -103,6 +108,15 @@ public class Jumpscare {
         pictureFocus = focusY;
     }
 
+    /**
+     * Same, but the picture is not as close: it is pictureHeight screen heights tall (1.25 = a little taller than the
+     * screen, so the whole face fits; 2.0 or more = very close). Use this for a tall photo that is too zoomed in.
+     */
+    public void start(Texture pic, float focusY, float pictureHeight) {
+        start(pic, focusY);
+        pictureFit = pictureHeight;
+    }
+
     public boolean isActive() { return active; }
 
     public void update(float delta) {
@@ -110,7 +124,7 @@ public class Jumpscare {
         t += delta;
         if (!soundPlayed && t >= PRE_DELAY) {   // the scream hits at the same moment as the picture
             soundPlayed = true;
-            if (sound != null) sound.play(1f);
+            if (sound != null) sound.play(volume);
         }
         if (t >= PRE_DELAY + SCARE_TIME + FADE_TIME) active = false;
     }
@@ -136,6 +150,7 @@ public class Jumpscare {
             float scaleW = Main.WORLD_WIDTH / img.getWidth();
             float scaleH = Main.WORLD_HEIGHT / img.getHeight();
             float base = cover ? (picture != null ? scaleW : Math.max(scaleW, scaleH)) : Math.min(scaleW, scaleH);
+            if (picture != null && pictureFit > 0f) base = Main.WORLD_HEIGHT * pictureFit / img.getHeight();
             float scale = base * (1f + ZOOM * progress + POP_SIZE * pop);
             float imgW = img.getWidth() * scale;
             float imgH = img.getHeight() * scale;

@@ -6,10 +6,12 @@ import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Cursor;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
@@ -18,6 +20,7 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Random;
 
 public class GameScreen implements Screen {
     private static final float EDGE_ZONE = 110f;       // how close to the side the mouse must be (click area)
@@ -173,6 +176,24 @@ public class GameScreen implements Screen {
     // ---- task 7: store the emergency kit ----
     private final MedkitMinigame medkitGame = new MedkitMinigame();
     private final boolean[] kitFound = new boolean[MedkitMinigame.NAMES.length]; // which materials were collected
+
+    // ---- task 7: the checklist (an old paper in the top right corner) ----
+    // It lists everything that must be found. When an item is found, a pen line is drawn through its name.
+    private static final String LIST_TITLE = "EMERGENCY KIT";
+    private static final String[] LIST_ITEMS = {"Pills", "Thermometer", "Alcohol", "Matches", "Bandage roll", "Band-aids"}; // same order as MedkitMinigame.NAMES
+    private static final float LIST_W = 180f, LIST_H = 296f;              // size of the paper
+    private static final float LIST_X = 1280f - LIST_W - 8f, LIST_Y = 360f; // where its left and bottom edge are
+    private static final float LIST_TILT = -2.5f;                         // the paper lies a little crooked (degrees)
+    private static final float LIST_ROW_START = 78f;                      // distance from the top of the paper to the first row
+    private static final float LIST_ROW_GAP = 36f;                        // distance between two rows
+    private static final float LIST_SLIDE_SPEED = 2.5f;                   // how fast the paper slides in and out
+    private static final float LIST_STRIKE_SPEED = 3.2f;                  // how fast the pen line is drawn
+    private static final Color LIST_INK = new Color(0.16f, 0.11f, 0.07f, 1f);
+    private static final Color LIST_INK_FOUND = new Color(0.36f, 0.29f, 0.21f, 0.85f);
+    private static final Color LIST_PEN = new Color(0.55f, 0.07f, 0.05f, 0.92f);   // the red-brown pen line
+    private final float[] listStrike = new float[LIST_ITEMS.length];      // 0 = not crossed out, 1 = crossed out
+    private float listShow = 0f;                                          // 0 = paper is away, 1 = paper is on screen
+    private Texture listPaper, listPixel;
     private int kitWrongIndex = 0;
     private static final Rectangle MEDKIT_AREA = new Rectangle(708, 330, 62, 54); // the medkit next to the bed (bedroom)
     // yellow hint dots for each place to search: room, x, y
@@ -1144,6 +1165,9 @@ public class GameScreen implements Screen {
             return;
         }
 
+        // task 7: the checklist (an old paper in the corner) is there while you search, and the found items get crossed out
+        updateKitList(delta, currentTask == 6 && !medkitGame.isDone() && !medkitGame.isActive());
+
         // task 7: packing the medkit
         if (medkitGame.takePlaced() > 0) {
             game.audio.play("sfx_ding", 0.8f, MathUtils.random(0.95f, 1.1f), 0f);
@@ -1508,6 +1532,7 @@ public class GameScreen implements Screen {
 
         // the open drawer and the minigames
         drawers.render(game.batch, game.font);
+        drawKitList();   // the medkit checklist (on top of the drawer, under the minigames)
         minigame.render(game.batch, game.font, windowFrames, mouse.x, mouse.y);
         leakGame.render(game.batch, game.font);
         unplugGame.render(game.batch, game.font);
@@ -1864,6 +1889,183 @@ public class GameScreen implements Screen {
         shapes.end();
     }
 
+    // ---------- task 7: the checklist ----------
+
+    /** Every frame: the paper slides in or out, and the pen lines of the found items are drawn smoothly. */
+    private void updateKitList(float delta, boolean visible) {
+        listShow = MathUtils.clamp(listShow + (visible ? 1f : -1f) * LIST_SLIDE_SPEED * delta, 0f, 1f);
+        for (int i = 0; i < LIST_ITEMS.length; i++) {
+            float target = kitFound[i] ? 1f : 0f;
+            if (listStrike[i] < target) listStrike[i] = Math.min(target, listStrike[i] + LIST_STRIKE_SPEED * delta);
+            else if (listStrike[i] > target) listStrike[i] = Math.max(target, listStrike[i] - LIST_STRIKE_SPEED * delta);
+        }
+    }
+
+    /** Draws the old paper with the names of the things to find (found ones are crossed out). */
+    private void drawKitList() {
+        if (listShow <= 0.01f) return;
+        if (listPaper == null) makeListPaper();
+
+        float ease = listShow * listShow * (3f - 2f * listShow);
+        float px = LIST_X + (1f - ease) * (LIST_W + 40f);   // slides in from the right
+        float py = LIST_Y;
+
+        game.batch.begin();
+        Matrix4 saved = new Matrix4(game.batch.getTransformMatrix());
+        float cx = px + LIST_W / 2f, cy = py + LIST_H / 2f;
+        game.batch.setTransformMatrix(new Matrix4().translate(cx, cy, 0f).rotate(0f, 0f, 1f, LIST_TILT).translate(-cx, -cy, 0f));
+
+        // a soft shadow under the paper, then the paper
+        game.batch.setColor(0f, 0f, 0f, 0.35f);
+        game.batch.draw(listPixel, px + 6f, py - 6f, LIST_W, LIST_H);
+        game.batch.setColor(0.95f, 0.93f, 0.9f, 1f);
+        game.batch.draw(listPaper, px, py, LIST_W, LIST_H);
+
+        // the title with a hand-drawn underline
+        game.font.getData().setScale(1.2f);
+        game.font.setColor(LIST_INK);
+        layout.setText(game.font, LIST_TITLE);
+        float titleX = px + (LIST_W - layout.width) / 2f;
+        float titleTop = py + LIST_H - 24f;
+        game.font.draw(game.batch, LIST_TITLE, titleX, titleTop);
+        listLine(titleX - 4f, titleTop - 27f, layout.width + 8f, 2.2f, -0.6f, LIST_INK.r, LIST_INK.g, LIST_INK.b, 0.8f);
+
+        // the rows
+        game.font.getData().setScale(1.15f);
+        for (int i = 0; i < LIST_ITEMS.length; i++) {
+            float top = py + LIST_H - LIST_ROW_START - i * LIST_ROW_GAP;   // top of the text
+            float boxX = px + 16f, boxY = top - 19f;                       // the little box
+            float textX = boxX + 18f + 9f;
+            float st = listStrike[i];
+
+            // a faint ruled line under the row
+            listLine(px + 12f, top - 25f, LIST_W - 24f, 1.2f, 0f, 0.35f, 0.4f, 0.5f, 0.22f);
+
+            // the box
+            game.batch.setColor(LIST_INK.r, LIST_INK.g, LIST_INK.b, 0.85f);
+            game.batch.draw(listPixel, boxX, boxY, 18f, 2f);
+            game.batch.draw(listPixel, boxX, boxY + 16f, 18f, 2f);
+            game.batch.draw(listPixel, boxX, boxY, 2f, 18f);
+            game.batch.draw(listPixel, boxX + 16f, boxY, 2f, 18f);
+
+            // the name (faded once it is found)
+            game.font.setColor(st > 0.5f ? LIST_INK_FOUND : LIST_INK);
+            game.font.draw(game.batch, LIST_ITEMS[i], textX, top);
+
+            if (st > 0.01f) {
+                // the tick in the box (appears together with the pen line)
+                if (st > 0.35f) {
+                    listLine(boxX + 3f, boxY + 9f, 6f, 2.6f, -50f, LIST_PEN.r, LIST_PEN.g, LIST_PEN.b, LIST_PEN.a);
+                    listLine(boxX + 6f, boxY + 4.5f, 13f, 2.6f, 52f, LIST_PEN.r, LIST_PEN.g, LIST_PEN.b, LIST_PEN.a);
+                }
+                // the pen line through the name: it is drawn from left to right
+                layout.setText(game.font, LIST_ITEMS[i]);
+                float len = (layout.width + 12f) * st;
+                listLine(textX - 6f, top - 9f, len, 3f, 1.4f, LIST_PEN.r, LIST_PEN.g, LIST_PEN.b, LIST_PEN.a);
+            }
+        }
+
+        game.batch.setTransformMatrix(saved);
+        game.batch.setColor(Color.WHITE);
+        game.font.getData().setScale(1f);
+        game.font.setColor(Color.WHITE);
+        game.batch.end();
+    }
+
+    /** A straight line (a thin rectangle) starting at (x, y), with a length, a thickness, tilted by angle degrees. */
+    private void listLine(float x, float y, float len, float thick, float angle, float r, float g, float b, float a) {
+        game.batch.setColor(r, g, b, a);
+        game.batch.draw(listPixel, x, y - thick / 2f, 0f, thick / 2f, len, thick, 1f, 1f, angle, 0, 0, 1, 1, false, false);
+    }
+
+    /** Makes the picture of the old paper with code (no picture file needed): stains, a fold and burnt, torn edges. */
+    private void makeListPaper() {
+        Pixmap one = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+        one.setColor(Color.WHITE);
+        one.fill();
+        listPixel = new Texture(one);
+        one.dispose();
+
+        final int w = (int) (LIST_W * 2), h = (int) (LIST_H * 2);   // twice as big, so it stays sharp
+        Random rnd = new Random(7);
+
+        // a ragged, torn edge: how far each edge row/column is cut away
+        int[] top = listRagged(w, rnd), bottom = listRagged(w, rnd), left = listRagged(h, rnd), right = listRagged(h, rnd);
+
+        // a few dark stains
+        int stains = 7;
+        float[] sx = new float[stains], sy = new float[stains], sr = new float[stains], ss = new float[stains];
+        for (int i = 0; i < stains; i++) {
+            sx[i] = rnd.nextFloat() * w;
+            sy[i] = rnd.nextFloat() * h;
+            sr[i] = 40f + rnd.nextFloat() * 90f;
+            ss[i] = 0.10f + rnd.nextFloat() * 0.16f;
+        }
+
+        Pixmap pp = new Pixmap(w, h, Pixmap.Format.RGBA8888);
+        pp.setBlending(Pixmap.Blending.None);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                // how far inside the ragged edge is this pixel (negative = outside = transparent)
+                float inside = Math.min(Math.min(y - top[x], (h - 1 - bottom[x]) - y), Math.min(x - left[y], (w - 1 - right[y]) - x));
+                if (inside < 0f) {
+                    pp.drawPixel(x, y, 0);
+                    continue;
+                }
+
+                // the paper colour with a little fibre noise
+                float n = (rnd.nextFloat() - 0.5f) * 0.07f;
+                float r = 0.89f + n, g = 0.81f + n, b = 0.60f + n;
+
+                // the stains darken the paper
+                float stain = 0f;
+                for (int i = 0; i < stains; i++) {
+                    float dx = x - sx[i], dy = y - sy[i];
+                    float d = (float) Math.sqrt(dx * dx + dy * dy) / sr[i];
+                    if (d < 1f) stain += ss[i] * (1f - d) * (1f - d);
+                }
+                r *= 1f - stain * 1.1f;
+                g *= 1f - stain * 1.2f;
+                b *= 1f - stain * 1.5f;
+
+                // a fold across the paper
+                float fold = Math.abs(y - h * 0.56f);
+                if (fold < 3f) {
+                    float k = 0.10f * (1f - fold / 3f);
+                    r -= k;
+                    g -= k;
+                    b -= k;
+                }
+
+                // burnt, darker edges
+                float burn = MathUtils.clamp(1f - inside / 26f, 0f, 1f);
+                burn *= burn;
+                r = MathUtils.lerp(r, 0.42f, burn * 0.8f);
+                g = MathUtils.lerp(g, 0.28f, burn * 0.8f);
+                b = MathUtils.lerp(b, 0.14f, burn * 0.8f);
+
+                float a = MathUtils.clamp(inside / 1.5f, 0f, 1f);   // smooth edge
+                pp.drawPixel(x, y, Color.rgba8888(MathUtils.clamp(r, 0f, 1f), MathUtils.clamp(g, 0f, 1f),
+                    MathUtils.clamp(b, 0f, 1f), a));
+            }
+        }
+        listPaper = new Texture(pp, true);
+        listPaper.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+        pp.dispose();
+    }
+
+    /** A wobbly line of cut-away amounts between 0 and 9 pixels (a random walk), for the torn edge of the paper. */
+    private static int[] listRagged(int length, Random rnd) {
+        int[] out = new int[length];
+        float v = 3f;
+        for (int i = 0; i < length; i++) {
+            v += (rnd.nextFloat() - 0.5f) * 1.6f;
+            v = MathUtils.clamp(v, 0f, 9f);
+            out[i] = Math.round(v);
+        }
+        return out;
+    }
+
     private void drawKitMarks() {
         if (currentTask != 6) return;
         shapes.begin(ShapeRenderer.ShapeType.Filled);
@@ -1963,6 +2165,8 @@ public class GameScreen implements Screen {
         towelGame.dispose();
         if (scareFace != null) scareFace.dispose();
         medkitGame.dispose();
+        if (listPaper != null) listPaper.dispose();
+        if (listPixel != null) listPixel.dispose();
         headsGame.dispose();
         jumpscare.dispose();
         tutorial.dispose();

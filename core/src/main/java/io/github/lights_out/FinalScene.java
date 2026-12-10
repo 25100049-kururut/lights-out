@@ -33,13 +33,19 @@ public class FinalScene implements Screen {
 
     private static final String PICTURE = "final_cutscene_1.png";
 
+    private static final float MUSIC_VOLUME = 0.32f;     // the cutscene music (the same song as the opening scene)
+    private static final float MUSIC_FADE_IN = 2.5f;     // seconds it takes to fade in
+    private static final float MUSIC_FADE_OUT = 2.0f;    // seconds it takes to fade out when the "you survived" card appears
+    private static final float WIND_VOLUME_MIN = 0.14f;  // the soft gusts of wind between the lines (very quiet)
+    private static final float WIND_VOLUME_MAX = 0.24f;
+
     private final Line[] lines = {
-        new Line("You", "...It's quiet.", 0.30f),
-        new Line("", "The wind has stopped howling, and the rain is only a whisper on the roof.", 0.24f),
-        new Line("You", "The storm is finally calming down.", 0.20f),
-        new Line("", "The lights are still out and the night is not over, but the worst of the typhoon has passed.", 0.16f),
-        new Line("You", "I closed the windows, stopped the leaks, locked the doors... I made it through.", 0.13f),
-        new Line("You", "Next time, I'll be ready before the storm even starts.", 0.10f)
+        new Line("You", "...It's quiet.", 0.34f),
+        new Line("", "The wind has stopped howling, and the rain is only a whisper on the roof.", 0.30f),
+        new Line("You", "The storm is finally calming down.", 0.27f),
+        new Line("", "The lights are still out and the night is not over, but the worst of the typhoon has passed.", 0.24f),
+        new Line("You", "I closed the windows, stopped the leaks, locked the doors... I made it through.", 0.21f),
+        new Line("You", "Next time, I'll be ready before the storm even starts.", 0.19f)
     };
 
     private final Main game;
@@ -59,10 +65,11 @@ public class FinalScene implements Screen {
     private float cardTimer = 0f;
     private boolean leaving = false;
     private float leaveTimer = 0f;
+    private float windTimer = 2.5f;     // counts down to the next soft gust of wind
 
     public FinalScene(Main game) {
         this.game = game;
-        picture = new Texture(Gdx.files.internal(PICTURE), true);
+        picture = Preload.texture(PICTURE, true);   // (already loaded in the background)
         picture.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
 
         // the storm is dying down: no more horror, a quieter rain
@@ -70,12 +77,23 @@ public class FinalScene implements Screen {
         game.audio.setHorrorEvents(false);
         game.audio.setHeartbeat(0f);
         game.audio.setMusic(0f, 0f);
-        game.audio.setMood(lines[0].storm, 0f, 0f);
+        game.audio.setMood(lines[0].storm, 0f, 0f);   // the rain and the wind of the storm, quiet
+        game.audio.startOpeningMusic(MUSIC_VOLUME, MUSIC_FADE_IN);   // the cutscene music fades in with the picture
     }
 
     @Override
     public void render(float delta) {
         boolean clicked = Gdx.input.justTouched() || Gdx.input.isKeyJustPressed(Input.Keys.SPACE);
+
+        // now and then a very soft gust of wind (the rain is already the storm sound in the background)
+        if (!card && !leaving) {
+            windTimer -= delta;
+            if (windTimer <= 0f) {
+                game.audio.play("sfx_gust", MathUtils.random(WIND_VOLUME_MIN, WIND_VOLUME_MAX), MathUtils.random(0.85f, 1.1f),
+                    MathUtils.random(-0.6f, 0.6f));
+                windTimer = MathUtils.random(6f, 12f);
+            }
+        }
 
         Line line = lines[index];
         charTimer += delta;
@@ -92,8 +110,9 @@ public class FinalScene implements Screen {
             } else {
                 card = true;                       // the last line was clicked: the "you survived" card
                 cardTimer = 0f;
-                game.audio.setMood(0.08f, 0f, 0f);
-                game.audio.startVictoryMusic();
+                game.audio.setMood(0.12f, 0f, 0f);
+                game.audio.fadeOutOpeningMusic(MUSIC_FADE_OUT);   // the cutscene music fades out...
+                game.audio.startVictoryMusic();                   // ...and the victory music starts
             }
         } else if (clicked && card && !leaving && cardTimer > CARD_CLICK_DELAY) {
             leaving = true;
@@ -203,7 +222,8 @@ public class FinalScene implements Screen {
 
     @Override
     public void hide() {
-        game.audio.stopVictoryMusic();   // the music fades out when you leave
+        game.audio.stopVictoryMusic();            // the music fades out when you leave
+        game.audio.fadeOutOpeningMusic(0.5f);     // (in case the cutscene music is still playing)
         dispose();
     }
 

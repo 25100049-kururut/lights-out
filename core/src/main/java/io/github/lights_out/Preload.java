@@ -62,6 +62,7 @@ public final class Preload {
         // the window frames and the matches on the table
         for (int i = 0; i < 5; i++) queue("window_" + i + ".png", true);
         queue("match.png", true);
+        queue("final_cutscene_1.png", true);   // the picture of the final cutscene (no freeze when it starts)
         queue("medkit_open.png", true);    // the medkit minigame (task 7)
         queue("medkit_close.png", true);
         // the pictures of the minigames (they are all created when the game screen starts)

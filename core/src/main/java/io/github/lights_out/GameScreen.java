@@ -213,6 +213,7 @@ public class GameScreen implements Screen {
     // right of the matchbox. These four corners follow the red perspective
     // outline in the reference screenshot (world coordinates, bottom-left origin).
     // Order: top-left, top-right, bottom-right, bottom-left.
+    private static final float KIT_NOTE_SHADE = 0.40f;   // how dark the note on the table is (1 = bright paper, lower = darker; 0.4 fits the dark kitchen)
     private static final float KIT_NOTE_TL_X = 1057f, KIT_NOTE_TL_Y = 300f;
     private static final float KIT_NOTE_TR_X = 1092f, KIT_NOTE_TR_Y = 300f;
     private static final float KIT_NOTE_BR_X = 1087f, KIT_NOTE_BR_Y = 260f;
@@ -288,7 +289,8 @@ public class GameScreen implements Screen {
     private boolean survived = false;        // task 8: the minute is over and you made it
     private float survivedTimer = 0f;
     private boolean victory = false;         // the end screen is the "you survived" one
-    private static final float SURVIVED_WAIT = 4f;   // seconds between "you made it" and the final cutscene
+    private static final float SURVIVED_FADE = 1.5f;  // the screen fades to black this fast, right after the faces minigame ends
+    private static final float SURVIVED_WAIT = 3.0f;  // seconds after the minigame ends until the final cutscene fades in
     private boolean hasKey = false;    // task 5: the key for the main doors (key_2 from a kitchen drawer)
     private int towelIndex = 0;
 
@@ -1237,12 +1239,11 @@ public class GameScreen implements Screen {
             survived = true;
             survivedTimer = 0f;
             game.audio.setHorrorEvents(false);
-            dialogue.say("...They're gone.");
         }
         if (survived && !gameOver) {
             survivedTimer += delta;
             if (survivedTimer >= SURVIVED_WAIT) {   // the final cutscene (click to continue), then the "you survived" card
-                game.fadeFromBlack(1.5f);
+                game.fadeFromBlack(2.0f);   // the final cutscene fades in from black
                 game.setScreen(new FinalScene(game));
                 return;
             }
@@ -1583,53 +1584,55 @@ public class GameScreen implements Screen {
 
         // text
         game.batch.begin();
+        if (!survived) {   // (after the faces minigame there is no text at all: only the fade to black)
 
-        // measure how wide the "> " is, so the second line can start exactly under the first word
-        game.font.getData().setScale(1.8f);
-        layout.setText(game.font, "> Find");
-        float withArrow = layout.width;
-        layout.setText(game.font, "Find");
-        float indent = withArrow - layout.width;
+            // measure how wide the "> " is, so the second line can start exactly under the first word
+            game.font.getData().setScale(1.8f);
+            layout.setText(game.font, "> Find");
+            float withArrow = layout.width;
+            layout.setText(game.font, "Find");
+            float indent = withArrow - layout.width;
 
-        game.font.setColor(Color.WHITE);
-        String objectiveText = survived ? "You survived"
-            : (headsGame.isActive() ? "Survive the dark" : OBJECTIVE[currentTask]);
-        game.font.draw(game.batch, "> " + objectiveText, 30, 690);
+            game.font.setColor(Color.WHITE);
+            String objectiveText = survived ? "You survived"
+                : (headsGame.isActive() ? "Survive the dark" : OBJECTIVE[currentTask]);
+            game.font.draw(game.batch, "> " + objectiveText, 30, 690);
 
-        String info;
-        if (currentTask == 1) info = "Windows closed: " + closedCount() + " of " + windows.size;
-        else if (currentTask == 2) info = bucketPickup.isTaken() ? "Leaks stopped: " + (leaks.size - leaksLeft()) + " of " + leaks.size
-            : "get the buckets in the storage room";
-        else if (currentTask == 3) info = "Devices unplugged: " + (devices.size - devicesLeft()) + " of " + devices.size;
-        else if (currentTask == 4) info = hasKey ? "Doors locked: " + (doors.size - doorsLeft()) + " of " + doors.size
-            : "find the key in the kitchen drawers";
-        else if (currentTask == 5) info = hasCloth ? "Doors sealed: " + (seepDoors.size - seepLeft()) + " of " + seepDoors.size
-            : "find a cloth in the storage room";
-        else if (currentTask == 6) info = kitCount() < MedkitMinigame.NAMES.length
-            ? "Materials found: " + kitCount() + " of " + MedkitMinigame.NAMES.length
-            : (medkitGame.placedCount() > 0
-            ? "Packed: " + medkitGame.placedCount() + " of " + MedkitMinigame.NAMES.length
-            : "bring them to the medkit in the bedroom");
-        else if (currentTask == 7) info = survived ? "the storm is over"
-            : (darkStarted ? "click the faces before they reach you" : OBJECTIVE_INFO[currentTask]);
-        else info = OBJECTIVE_INFO[currentTask];
-        game.font.getData().setScale(1.2f);
-        game.font.setColor(0.85f, 0.85f, 0.85f, 1f);
-        game.font.draw(game.batch, info, 30 + indent, 658);
+            String info;
+            if (currentTask == 1) info = "Windows closed: " + closedCount() + " of " + windows.size;
+            else if (currentTask == 2) info = bucketPickup.isTaken() ? "Leaks stopped: " + (leaks.size - leaksLeft()) + " of " + leaks.size
+                : "get the buckets in the storage room";
+            else if (currentTask == 3) info = "Devices unplugged: " + (devices.size - devicesLeft()) + " of " + devices.size;
+            else if (currentTask == 4) info = hasKey ? "Doors locked: " + (doors.size - doorsLeft()) + " of " + doors.size
+                : "find the key in the kitchen drawers";
+            else if (currentTask == 5) info = hasCloth ? "Doors sealed: " + (seepDoors.size - seepLeft()) + " of " + seepDoors.size
+                : "find a cloth in the storage room";
+            else if (currentTask == 6) info = kitCount() < MedkitMinigame.NAMES.length
+                ? "Materials found: " + kitCount() + " of " + MedkitMinigame.NAMES.length
+                : (medkitGame.placedCount() > 0
+                ? "Packed: " + medkitGame.placedCount() + " of " + MedkitMinigame.NAMES.length
+                : "bring them to the medkit in the bedroom");
+            else if (currentTask == 7) info = survived ? "the storm is over"
+                : (darkStarted ? "click the faces before they reach you" : OBJECTIVE_INFO[currentTask]);
+            else info = OBJECTIVE_INFO[currentTask];
+            game.font.getData().setScale(1.2f);
+            game.font.setColor(0.85f, 0.85f, 0.85f, 1f);
+            game.font.draw(game.batch, info, 30 + indent, 658);
 
-        game.font.getData().setScale(1f);
-        game.font.setColor(0.7f, 0.7f, 0.7f, 1f);
-        game.font.draw(game.batch, "Task " + (currentTask + 1) + " of 8   |   "
-            + current.getDisplayName(), 30, 630);
+            game.font.getData().setScale(1f);
+            game.font.setColor(0.7f, 0.7f, 0.7f, 1f);
+            game.font.draw(game.batch, "Task " + (currentTask + 1) + " of 8   |   "
+                + current.getDisplayName(), 30, 630);
 
-        game.font.getData().setScale(1f);
-        game.font.setColor(Color.WHITE);
-        dialogue.render(game.batch, game.font);
-        game.font.setColor(Color.WHITE);
+            game.font.getData().setScale(1f);
+            game.font.setColor(Color.WHITE);
+            dialogue.render(game.batch, game.font);
+            game.font.setColor(Color.WHITE);
+        }
         game.batch.end();
 
         // the "?" help button (top-right) and, while the mouse is on it, a picture of the game for the pop-up's background
-        tutorial.drawButton(game, viewport.getCamera().combined, mouse.x, mouse.y, time);
+        if (!survived) tutorial.drawButton(game, viewport.getCamera().combined, mouse.x, mouse.y, time);
         tutorial.captureIfHovering(mouse.x, mouse.y, delta, viewport.getScreenX(), viewport.getScreenY(),
             viewport.getScreenWidth(), viewport.getScreenHeight());
 
@@ -1638,6 +1641,24 @@ public class GameScreen implements Screen {
             pausePending = false;
             pauseMenu.open(PauseMenu.capture(viewport));
         }
+
+        // the faces minigame is over: everything (even the text) fades to black, then the final cutscene fades in
+        if (survived && !gameOver) drawSurvivedFade();
+    }
+
+    /** The screen goes black, slowly and smoothly (it starts the moment the faces minigame is over). */
+    private void drawSurvivedFade() {
+        float k = MathUtils.clamp(survivedTimer / SURVIVED_FADE, 0f, 1f);
+        k = k * k * (3f - 2f * k);   // smooth start and end
+        if (k <= 0f) return;
+        viewport.apply();
+        shapes.setProjectionMatrix(viewport.getCamera().combined);
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0f, 0f, 0f, k);
+        shapes.rect(0, 0, Main.WORLD_WIDTH, Main.WORLD_HEIGHT);
+        shapes.end();
     }
 
     private int tutorialSlideForContext() {
@@ -1963,7 +1984,8 @@ public class GameScreen implements Screen {
             KIT_NOTE_TR_X + 3f, KIT_NOTE_TR_Y - 3f,
             KIT_NOTE_BR_X + 3f, KIT_NOTE_BR_Y - 3f);
 
-        game.batch.setColor(roomBrightness * 0.94f, roomBrightness * 0.88f, roomBrightness * 0.70f, 1f);
+        game.batch.setColor(roomBrightness * 0.94f * KIT_NOTE_SHADE, roomBrightness * 0.88f * KIT_NOTE_SHADE,
+            roomBrightness * 0.70f * KIT_NOTE_SHADE, 1f);   // dark, dusty paper that sits in the dim room
         drawKitNoteQuad(listPaper,
             KIT_NOTE_BL_X, KIT_NOTE_BL_Y,
             KIT_NOTE_TL_X, KIT_NOTE_TL_Y,

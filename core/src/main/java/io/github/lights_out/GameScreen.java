@@ -288,7 +288,7 @@ public class GameScreen implements Screen {
     private boolean survived = false;        // task 8: the minute is over and you made it
     private float survivedTimer = 0f;
     private boolean victory = false;         // the end screen is the "you survived" one
-    private static final float SURVIVED_WAIT = 8f;   // seconds between "you made it" and the end screen
+    private static final float SURVIVED_WAIT = 4f;   // seconds between "you made it" and the final cutscene
     private boolean hasKey = false;    // task 5: the key for the main doors (key_2 from a kitchen drawer)
     private int towelIndex = 0;
 
@@ -1237,17 +1237,14 @@ public class GameScreen implements Screen {
             survived = true;
             survivedTimer = 0f;
             game.audio.setHorrorEvents(false);
-            dialogue.say("...They're gone.", "It's quiet. The storm is finally dying down.", "I made it through the night.");
+            dialogue.say("...They're gone.");
         }
         if (survived && !gameOver) {
             survivedTimer += delta;
-            if (survivedTimer >= SURVIVED_WAIT) {   // the end screen
-                gameOver = true;
-                gameOverTimer = 0f;
-                victory = true;
-                gameOverTitle = "YOU SURVIVED THE NIGHT";
-                gameOverText = "The house is safe, and so are you. For now, you can finally rest.";
-                game.audio.startVictoryMusic();   // the music of the survived screen
+            if (survivedTimer >= SURVIVED_WAIT) {   // the final cutscene (click to continue), then the "you survived" card
+                game.fadeFromBlack(1.5f);
+                game.setScreen(new FinalScene(game));
+                return;
             }
         }
 
@@ -1692,7 +1689,7 @@ public class GameScreen implements Screen {
         }
     }
 
-    private static String formatTime(float seconds) {
+    static String formatTime(float seconds) {   // (also used by the final scene)
         int total = Math.max(0, (int) seconds);
         int h = total / 3600;
         int m = (total % 3600) / 60;
